@@ -80,7 +80,7 @@ function editProject(id: number, f: Record<string, string>) {
 	for (const l of mentors) run('INSERT OR IGNORE INTO project_mentors (projectId, login) VALUES (?, ?)', id, l);
 }
 
-const CLAIM_SQL = `SELECT c.id, c.contributor, c.createdAt, c.decidedAt, i.number, i.title, i.url, coalesce(i.difficulty, p.difficulty) AS difficulty,
+const CLAIM_SQL = `SELECT c.id, c.contributor, c.createdAt, c.decidedAt, i.number, i.title, i.url, coalesce(i.difficulty, 'easy') AS difficulty,
 	p.owner || '/' || p.repo AS slug, (SELECT group_concat(login, ', ') FROM project_mentors m WHERE m.projectId = p.id) AS mentors
 	FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId`;
 type ClaimRow = { id: number; contributor: string; createdAt: string; decidedAt: string | null; number: number; title: string; url: string; difficulty: string; slug: string; mentors: string | null };

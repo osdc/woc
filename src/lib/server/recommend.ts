@@ -29,9 +29,9 @@ export function profileOf(userId: number): Profile | null {
 	};
 }
 
-const openFor = (projectId: number, target: Difficulty, fallback: Difficulty) =>
+const openFor = (projectId: number, target: Difficulty) =>
 	issues("projectId = ? AND state = 'open' AND claimedBy IS NULL AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.issueId = issues.id AND c.status = 'pending')", projectId)
-		.filter((i) => (i.difficulty ?? fallback) === target);
+		.filter((i) => (i.difficulty ?? 'easy') === target);
 
 export function score(p: Project, me: Profile, target: Difficulty, level: Difficulty, open: number, anyOpen: boolean): Match {
 	const reasons: string[] = [];
@@ -59,7 +59,7 @@ export function recommend(userId: number, limit = 3): Picks | null {
 	const { level, target } = levelOf(me);
 	const ranked = projects()
 		.map((p) => {
-			const open = openFor(p.id, target, p.difficulty);
+			const open = openFor(p.id, target);
 			return { ...score(p, me, target, level, open.length, p.openIssues > 0), open };
 		})
 		.sort((a, b) => b.score - a.score || b.project.stars - a.project.stars)
