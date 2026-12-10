@@ -159,17 +159,6 @@
 			"required": true,
 			"max": 3,
 			"options": [
-				"osdc/Resrap",
-				"osdc/resrap-rs",
-				"osdc/mommy",
-				"osdc/minerva",
-				"osdc/forum",
-				"osdc/type",
-				"osdc/osdweb",
-				"osdc/links",
-				"life2harsh/ytuff",
-				"life2harsh/stonepen",
-				"life2harsh/mess-schedular",
 				"Not sure yet"
 			]
 		},

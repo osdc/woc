@@ -3,12 +3,19 @@ import type { FormSchema, User } from '../types.ts';
 import contributor from '../forms/contributor.json' with { type: 'json' };
 import mentor from '../forms/mentor.json' with { type: 'json' };
 import project from '../forms/project.json' with { type: 'json' };
-import { get, run, tx } from './db.ts';
+import { all, get, run, tx } from './db.ts';
 import { questionError, validateAnswers } from './rules.ts';
 
 export const schemas = { contributor, mentor, project } as Record<FormSchema['id'], FormSchema>;
 export const formIds = Object.keys(schemas) as FormSchema['id'][];
 export const isFormId = (id: string): id is FormSchema['id'] => id in schemas;
+
+const liveSlugs = () => all<{ slug: string }>("SELECT owner || '/' || repo AS slug FROM projects WHERE status = 'approved' ORDER BY source = 'org' DESC, stars DESC, id").map((r) => r.slug);
+
+export const schemaOf = (form: FormSchema['id']): FormSchema =>
+	form === 'contributor'
+		? { ...schemas[form], questions: schemas[form].questions.map((q) => (q.id === 'projects' ? { ...q, options: [...liveSlugs(), ...(q.options ?? [])] } : q)) }
+		: schemas[form];
 
 type Answers = Record<string, unknown>;
 
@@ -19,7 +26,7 @@ export const hasSubmitted = (userId: number, form: string) =>
 	!!get('SELECT 1 FROM form_submissions WHERE userId = ? AND form = ?', userId, form);
 
 export function saveDraft(userId: number, form: FormSchema['id'], questionId: string, value: unknown): string | null {
-	const q = schemas[form].questions.find((q) => q.id === questionId);
+	const q = schemaOf(form).questions.find((q) => q.id === questionId);
 	if (!q) return 'Unknown question.';
 	if (JSON.stringify(value ?? null).length > 8000) return 'Answer too long.';
 	const err = questionError({ ...q, required: false }, value);
@@ -46,7 +53,7 @@ const logins = (s: unknown) => String(s ?? '').split(/[\s,]+/).map((l) => l.repl
 export function submitForm(user: User, form: FormSchema['id'], posted: Record<string, unknown> = {}): { errors: Record<string, string> } | { ok: true } {
 	const ids = new Set(schemas[form].questions.map((q) => q.id));
 	const answers = { ...draftOf(user.id, form), ...Object.fromEntries(Object.entries(posted).filter(([k]) => ids.has(k))) };
-	const errors = validateAnswers(schemas[form], answers);
+	const errors = validateAnswers(schemaOf(form), answers);
 	if (form === 'project' && !errors.repoUrl) {
 		const m = REPO_RE.exec(String(answers.repoUrl));
 		if (!m) errors.repoUrl = 'Use a github.com/owner/repo link.';

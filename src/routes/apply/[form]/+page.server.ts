@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { draftOf, hasSubmitted, isFormId, schemas, submitForm } from '#lib/server/forms.ts';
+import { draftOf, hasSubmitted, isFormId, schemaOf, submitForm } from '#lib/server/forms.ts';
 import { requireUser } from '#lib/server/guards.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -11,7 +11,7 @@ const formId = (form: string) => {
 export const load: PageServerLoad = (event) => {
 	const form = formId(event.params.form);
 	const user = requireUser(event);
-	return { schema: schemas[form], draft: draftOf(user.id, form), submitted: hasSubmitted(user.id, form) };
+	return { schema: schemaOf(form), draft: draftOf(user.id, form), submitted: hasSubmitted(user.id, form) };
 };
 
 export const actions: Actions = {

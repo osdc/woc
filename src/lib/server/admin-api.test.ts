@@ -118,3 +118,13 @@ test('health stats count setup gaps and mentor backlog', async () => {
 	assert.equal(stat('PRs waiting on review').tone, 'bad');
 	assert.ok(manifest().queues.find((q) => q.id === 'gaps')!.items.some((i) => i.cells[0] === 'osdc/bare' && String(i.cells[1]).includes('no areas')));
 });
+
+test('the contributor form offers only live projects', async () => {
+	const { run } = await import('./db.ts');
+	const { schemaOf } = await import('./forms.ts');
+	run("INSERT INTO projects (owner, repo, status) VALUES ('osdc', 'gone', 'rejected'), ('osdc', 'here', 'approved')");
+	const opts = schemaOf('contributor').questions.find((q) => q.id === 'projects')!.options!;
+	assert.ok(opts.includes('osdc/here'));
+	assert.ok(!opts.includes('osdc/gone'));
+	assert.equal(opts.at(-1), 'Not sure yet');
+});
