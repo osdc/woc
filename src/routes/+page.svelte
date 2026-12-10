@@ -111,8 +111,8 @@
 			{#if span}<div style="margin-top:18px"><Progress label="Season progress" value={prog} right={prog <= 0 ? `Starts ${fmtDate(tl[0].date)}` : undefined} /></div>{/if}
 		</div>
 		<div class="col" id="roles">
-			<Frame class="role"><h3>For contributors</h3><ul><li>Any year, any branch, any level</li><li>Work on real issues with a mentor</li><li>Points and certificates. Prizes: TBD</li></ul><Button variant="def" href="/apply/contributor">Apply as contributor</Button></Frame>
-			<Frame class="role"><h3>For mentors</h3><ul><li>Bring your own repo or adopt an OSDC one</li><li>Approve claims and review PRs in one inbox</li><li>About 2 hours a week</li></ul><div class="row"><Button variant="red" href="/apply/mentor">Become a mentor</Button><Button href="/apply/project">Propose a project</Button></div></Frame>
+			<Frame class="role"><h3>For contributors</h3><ul><li>Any year, any branch, any level</li><li>Work on real issues with a mentor</li><li>Points and certificates. Prizes: TBD</li></ul><div class="row"><Button variant="def" href="/apply/contributor">Apply as contributor</Button><Button href="/guides/participant.pdf">Participant guide</Button></div></Frame>
+			<Frame class="role"><h3>For mentors</h3><ul><li>Bring your own repo or adopt an OSDC one</li><li>Approve claims and review PRs in one inbox</li><li>About 2 hours a week</li></ul><div class="row"><Button variant="red" href="/apply/mentor">Become a mentor</Button><Button href="/apply/project">Propose a project</Button><Button href="/guides/mentor.pdf">Mentor guide</Button></div></Frame>
 		</div>
 	</div>
 </section>
@@ -135,4 +135,4 @@
 	</div>
 </section>
 
-<footer class="foot"><div class="wrap foot-g"><span><b>OSDC Winter of Code</b> · Open Source Developers Community</span><a href="https://github.com/osdc/woc">Source on GitHub</a></div></footer>
+<footer class="foot"><div class="wrap foot-g"><span><b>OSDC Winter of Code</b> · Open Source Developers Community</span><span class="row"><a href="/guides/participant.pdf">Participant guide</a><a href="/guides/mentor.pdf">Mentor guide</a><a href="https://github.com/osdc/woc">Source on GitHub</a></span></div></footer>
