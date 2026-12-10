@@ -1,0 +1,42 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Avatar from '#lib/ui/Avatar.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Frame from '#lib/ui/Frame.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import TreeView from '#lib/ui/TreeView.svelte';
+
+	let { data, form } = $props();
+	const exports = ['users', 'submissions', 'claims', 'prs'];
+</script>
+
+<svelte:head><title>Admin - OSDC Winter of Code</title></svelte:head>
+
+{#snippet decide(kind: string, id: number, name: string)}
+	<span class="row" style="justify-content:flex-end">
+		<form method="POST" action="?/approve{kind}" use:enhance><input type="hidden" name="id" value={id} /><Button size="sm" variant="def" aria-label="Approve {name}">Approve</Button></form>
+		<form method="POST" action="?/reject{kind}" use:enhance><input type="hidden" name="id" value={id} /><Button size="sm" variant="red" aria-label="Reject {name}">Reject</Button></form>
+	</span>
+{/snippet}
+
+<div class="wrap app">
+	<h1 class="sr">Admin</h1>
+	{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else if form?.success}<Notice tone="ok">Saved.</Notice>{/if}
+	<div class="g3">
+		{#each Object.entries(data.counts ?? {}) as [k, v]}<Frame flat><div class="fb"><span class="big">{v}</span><p class="fg2">{k.replace(/_/g, ' ')}</p></div></Frame>{/each}
+	</div>
+	<Frame title="Pending mentors" extra="{data.pendingMentors.length} waiting">
+		<TreeView label="Pending mentors" rows={data.pendingMentors} empty="No mentor applications waiting." cols={['Mentor', { label: 'Name', hide: true }, { label: 'Decision', sr: true }]}>
+			{#snippet row(m)}<tr><td><a class="row" href="https://github.com/{m.login}"><Avatar login={m.login} />{m.login}</a></td><td class="hm">{m.name ?? ''}</td><td class="num">{@render decide('Mentor', m.id, m.login)}</td></tr>{/snippet}
+		</TreeView>
+	</Frame>
+	<Frame title="Proposed projects" extra="{data.pendingProjects.length} waiting">
+		<TreeView label="Proposed projects" rows={data.pendingProjects} empty="No project proposals waiting." cols={['Project', { label: 'Language', hide: true }, { label: 'Difficulty', hide: true }, { label: 'Decision', sr: true }]}>
+			{#snippet row(p)}<tr><td><a class="pcell" href="https://github.com/{p.owner}/{p.repo}"><b>{p.owner}/{p.repo}</b><small>{p.tagline}</small></a></td><td class="hm">{p.language}</td><td class="hm"><Badge difficulty={p.difficulty} /></td><td class="num">{@render decide('Project', p.id, `${p.owner}/${p.repo}`)}</td></tr>{/snippet}
+		</TreeView>
+	</Frame>
+	<Frame title="Export">
+		<div class="fb row">{#each exports as e}<Button href="/admin/export/{e}.csv" download>{e}.csv</Button>{/each}</div>
+	</Frame>
+</div>
