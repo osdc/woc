@@ -142,19 +142,28 @@ export function declineClaimAs(login: string, claimId: number): Result {
 	return c ? decline(c, login) : fail(404, 'Claim not found.');
 }
 
-export async function reassignClaim(mentor: User, claimId: number, login: string): Promise<Result> {
-	const c = loadForMentor(mentor, claimId);
-	if ('ok' in c) return c;
+async function reassign(c: ClaimCtx, mentor: string, token: string | null, login: string): Promise<Result> {
 	const target = userByLogin(login.replace(/^@/, '').trim());
 	if (!target) return fail(404, 'That GitHub user has not signed in to Winter of Code yet.');
 	if (c.state !== 'open') return fail(400, 'This issue is closed.');
 	if (get('SELECT 1 FROM users WHERE id = ? AND blocked = 1', target.id)) return fail(400, `@${target.login} is blocked.`);
 	if (target.login.toLowerCase() === c.claimedBy?.toLowerCase()) return fail(400, `Already assigned to @${target.login}.`);
 	if (activeClaimCount(target.login) >= MAX_ACTIVE_CLAIMS) return fail(400, `@${target.login} already holds ${MAX_ACTIVE_CLAIMS} active claims.`);
-	const err = await announce(commentTokenOf(mentor.id), c, `Reassigned to @${target.login} for OSDC Winter of Code.`);
+	const err = await announce(token, c, `Reassigned to @${target.login} for OSDC Winter of Code.`);
 	if (err) return err;
-	assignTx(c, mentor.login, target.login, null);
+	assignTx(c, mentor, target.login, null);
+	send(emailOf(target.id), 'claimApproved', { name: target.name?.split(' ')[0] || target.login, repo: `${c.owner}/${c.repo}`, number: c.number, mentor });
 	return { ok: true };
+}
+
+export async function reassignClaim(mentor: User, claimId: number, login: string): Promise<Result> {
+	const c = loadForMentor(mentor, claimId);
+	return 'ok' in c ? c : reassign(c, mentor.login, commentTokenOf(mentor.id), login);
+}
+
+export async function reassignClaimAs(actor: string, claimId: number, login: string): Promise<Result> {
+	const c = loadClaim(claimId);
+	return c ? reassign(c, actor, tokenOfLogin(actor), login) : fail(404, 'Claim not found.');
 }
 
 function release(claimId: number, contributor?: string): Result {

@@ -1,5 +1,6 @@
 import type { Cell, Form, Queue, Result, Stat, TableData } from '../admin-contract.ts';
 import { all, db, get, run, tx } from './db.ts';
+import { reassignClaimAs } from './claims.ts';
 import { send } from './mail.ts';
 import { rescoreAll } from './queries.ts';
 import { sendReminders } from './reminders.ts';
@@ -32,7 +33,28 @@ const setBlocked = (id: number, reason: string | null) => {
 	rescoreAll();
 };
 
+type Active = { id: number; contributor: string; mentor: string | null; decidedAt: string; number: number; title: string; url: string; repo: string };
+const ACTIVE = `SELECT c.id, c.contributor, c.mentor, c.decidedAt, i.number, i.title, i.url, p.owner || '/' || p.repo AS repo
+	FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId AND p.status = 'approved'
+	WHERE c.status = 'approved'`;
+
 export const toolQueues: Record<string, QueueDef> = {
+	claims: {
+		build: () => ({
+			title: 'Active claims',
+			empty: 'No approved claims right now.',
+			columns: ['Issue', 'Contributor', 'Approved by', 'Since'],
+			actions: [{ id: 'reassign', label: 'Reassign', fields: [{ name: 'to', label: 'New assignee (GitHub username)', required: true }] }],
+			items: all<Active>(`${ACTIVE} AND i.state = 'open' ORDER BY c.decidedAt`).map((c) => ({
+				id: String(c.id),
+				link: c.url,
+				cells: [`${c.repo}#${c.number} ${c.title}`, c.contributor, c.mentor, (c.decidedAt ?? '').slice(0, 10)]
+			}))
+		}),
+		run: {
+			reassign: (id, f, actor) => (get(`${ACTIVE} AND c.id = ?`, id) ? reassignClaimAs(actor, id, f.to ?? '') : 'That claim is no longer active.')
+		}
+	},
 	blocked: {
 		build: () => ({
 			title: 'Blocked users',

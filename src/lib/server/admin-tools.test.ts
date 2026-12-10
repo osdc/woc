@@ -70,3 +70,19 @@ test('unfinished applications are counted and nudged once, only when the draft h
 	assert.match((await formAction('nudge', {}, 'admin')).message!, /Nudged 1\./);
 	assert.match((await formAction('nudge', {}, 'admin')).message!, /Nudged 0\./);
 });
+
+test('reassigning an active claim moves it in one step and respects blocks and the claim limit', async () => {
+	run("INSERT INTO users (githubId, login, name) VALUES (30, 'old', 'Old'), (31, 'new', 'New'), (32, 'full', 'Full')");
+	const issue = seedIssue(30, 'old');
+	const claim = Number(run("INSERT INTO claims (issueId, contributor, status, decidedAt) VALUES (?, 'old', 'approved', '2026-12-16T00:00:00Z')", issue).lastInsertRowid);
+	for (const n of [31, 32]) run("INSERT INTO claims (issueId, contributor, status) VALUES (?, 'full', 'pending')", seedIssue(n));
+	assert.match((await queueAction('claims', 'reassign', claim, { to: 'full' }, 'admin')).message!, /2 active claims/);
+	await formAction('block', { login: 'cy', reason: 'x' }, 'admin');
+	assert.match((await queueAction('claims', 'reassign', claim, { to: 'cy' }, 'admin')).message!, /blocked/);
+	assert.match((await queueAction('claims', 'reassign', claim, { to: 'ghost' }, 'admin')).message!, /not signed/);
+	assert.equal((await queueAction('claims', 'reassign', claim, { to: '@new' }, 'admin')).ok, true);
+	assert.equal(get<{ claimedBy: string }>('SELECT claimedBy FROM issues WHERE id = ?', issue)!.claimedBy, 'new');
+	assert.equal(get<{ status: string }>('SELECT status FROM claims WHERE id = ?', claim)!.status, 'released');
+	assert.equal(get<{ mentor: string }>("SELECT mentor FROM claims WHERE contributor = 'new' AND status = 'approved'")!.mentor, 'admin');
+	assert.equal((await queueAction('claims', 'reassign', claim, { to: 'old' }, 'admin')).ok, false);
+});
