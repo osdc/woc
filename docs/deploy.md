@@ -1,8 +1,8 @@
 # Deploy
 
-Push to `main` → GitHub Actions (`.github/workflows/ci.yml`) type-checks, tests and builds, then uploads `woc.tgz` (build + production `node_modules`) to the `latest` release. No deploy secrets live in GitHub.
+Push to `main` → GitHub Actions (`.github/workflows/ci.yml`) type-checks, tests and builds, then force-pushes the build plus production `node_modules` as a single commit to the `release` branch. No deploy secrets live in GitHub.
 
-The jha VM pulls: `woc-deploy.timer` runs `/opt/woc/deploy.sh` every 2 minutes. It downloads the release, unpacks it into `/opt/woc/releases/<sha>`, switches `/opt/woc/current`, restarts `woc.service`, and rolls back if `http://127.0.0.1:7900/` does not answer within 20 s. The last 3 releases are kept.
+The jha VM pulls: `woc-deploy.timer` runs `/opt/woc/deploy.sh` every 2 minutes. It fetches the `release` branch with git (release asset downloads were served stale from GitHub's cache), unpacks it into `/opt/woc/releases/<sha>`, switches `/opt/woc/current`, restarts `woc.service`, and rolls back if `http://127.0.0.1:7900/` does not answer within 20 s. The last 3 releases are kept.
 
 ## Layout on the VM
 - `/opt/woc/node` — Node 26
