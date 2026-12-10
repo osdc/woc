@@ -11,7 +11,7 @@
 		{ "id": "languages", "type": "multi", "label": "Which languages can you review?", "required": true, "options": ["C", "C++", "Python", "JavaScript", "TypeScript", "Go", "Rust", "Java", "Kotlin", "Elixir", "Shell"] },
 		{ "id": "hours", "type": "choice", "label": "How many hours a week can you mentor?", "required": true, "options": ["2 to 4", "4 to 8", "More than 8"] },
 		{ "id": "turnaround", "type": "choice", "label": "How quickly will you usually review a pull request?", "help": "Slow reviews are the top reason contributors drop out. Pick what you can keep up in exam week.", "required": true, "options": ["Within 24 hours", "Within 2 days", "Within 4 days"] },
-		{ "id": "unavailable", "type": "short", "label": "Any dates you will be away between Dec 22 and Jan 31?", "help": "We will route your inbox to a co-mentor.", "max": 200 },
+		{ "id": "unavailable", "type": "short", "label": "Any dates you will be away between 15 Dec and 1 Jan?", "help": "We will route your inbox to a co-mentor.", "max": 200 },
 		{ "id": "experience", "type": "long", "label": "Have you mentored or reviewed code for others before? Tell us briefly.", "max": 1200 }
 	]
 }

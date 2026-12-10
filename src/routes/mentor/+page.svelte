@@ -25,6 +25,7 @@
 
 <div class="wrap app">
 	<h1 class="sr">Mentor inbox</h1>
+	{#if !data.canComment}<Notice>When you approve a claim, Winter of Code can comment on the GitHub issue from your account. That needs access to your public repositories, which you give once.{#snippet action()}<Button variant="def" href="/login/github?grant=comment&amp;next=/mentor">Give comment access</Button>{/snippet}</Notice>{/if}
 	{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else if form?.success}<Notice tone="ok">Done. The contributor sees the update on GitHub and in their dashboard.</Notice>{/if}
 	<div class="frame mail">
 		<nav class="side" aria-label="Folders">

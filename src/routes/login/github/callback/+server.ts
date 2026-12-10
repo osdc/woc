@@ -9,9 +9,10 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 	if (!state || !code || state !== cookies.get('gh_state')) error(400, 'Login expired. Please try again.');
 	let userId: number;
 	try {
-		const accessToken = (await github.validateAuthorizationCode(code)).accessToken();
+		const tokens = await github.validateAuthorizationCode(code);
+		const accessToken = tokens.accessToken();
 		const { data } = await gh<{ id: number; login: string; name: string | null; avatar_url: string }>('/user', accessToken);
-		userId = upsertGithubUser(data!, accessToken);
+		userId = upsertGithubUser(data!, accessToken, String((tokens.data as { scope?: string }).scope ?? ''));
 	} catch (e) {
 		console.error('[auth]', e);
 		error(400, 'GitHub login failed. Please try again.');

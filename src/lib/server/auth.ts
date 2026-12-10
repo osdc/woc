@@ -11,7 +11,7 @@ const DAY = 86400000;
 const TTL = 30 * DAY;
 
 export const github = new GitHub(env.clientId, env.clientSecret, `${env.origin}/login/github/callback`);
-export const OAUTH_SCOPES = ['read:user', 'public_repo'];
+export const scopesFor = (grant: string | null) => (grant === 'comment' ? ['read:user', 'public_repo'] : ['read:user']);
 
 const hashToken = (token: string) => encodeHexLowerCase(sha256(new TextEncoder().encode(token)));
 
@@ -78,17 +78,19 @@ export const isMentor = (u: User | null) => !!u && (u.mentorStatus === 'approved
 
 export function upsertGithubUser(
 	gh: { id: number; login: string; name: string | null; avatar_url: string },
-	accessToken: string
+	accessToken: string,
+	scopes: string
 ): number {
 	run(
-		`INSERT INTO users (githubId, login, name, avatarUrl, accessToken) VALUES (?, ?, ?, ?, ?)
+		`INSERT INTO users (githubId, login, name, avatarUrl, accessToken, canComment) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (githubId) DO UPDATE SET login = excluded.login, name = excluded.name,
-		avatarUrl = excluded.avatarUrl, accessToken = excluded.accessToken`,
+		avatarUrl = excluded.avatarUrl, accessToken = excluded.accessToken, canComment = excluded.canComment`,
 		gh.id,
 		gh.login,
 		gh.name,
 		gh.avatar_url,
-		encrypt(accessToken)
+		encrypt(accessToken),
+		/(^|[ ,])(public_)?repo([ ,]|$)/.test(scopes) ? 1 : 0
 	);
 	return get<{ id: number }>('SELECT id FROM users WHERE githubId = ?', gh.id)!.id;
 }
@@ -113,7 +115,9 @@ export function decrypt(blob: string): string | null {
 	}
 }
 
-export function accessTokenOf(userId: number): string | null {
-	const blob = get<{ accessToken: string | null }>('SELECT accessToken FROM users WHERE id = ?', userId)?.accessToken;
+export function commentTokenOf(userId: number): string | null {
+	const blob = get<{ accessToken: string | null }>('SELECT accessToken FROM users WHERE id = ? AND canComment = 1', userId)?.accessToken;
 	return blob ? decrypt(blob) : null;
 }
+
+export const canComment = (userId: number) => !!get('SELECT 1 FROM users WHERE id = ? AND canComment = 1', userId);

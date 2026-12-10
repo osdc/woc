@@ -111,7 +111,8 @@ const migrations = [
 		etag TEXT,
 		syncedAt TEXT,
 		error TEXT
-	);`
+	);`,
+	'ALTER TABLE users ADD COLUMN canComment INTEGER NOT NULL DEFAULT 0;'
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

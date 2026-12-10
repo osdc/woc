@@ -1,4 +1,4 @@
-import { isAdmin } from '#lib/server/auth.ts';
+import { canComment, isAdmin } from '#lib/server/auth.ts';
 import { approveClaim, declineClaim, reassignClaim } from '#lib/server/claims.ts';
 import { all } from '#lib/server/db.ts';
 import { field, requireMentor, toAction } from '#lib/server/guards.ts';
@@ -14,6 +14,7 @@ export const load: PageServerLoad = (event) => {
 		`SELECT DISTINCT c.contributor AS login FROM claims c JOIN issues i ON i.id = c.issueId WHERE i.projectId IN (${inList}) ORDER BY 1`
 	);
 	return {
+		canComment: canComment(user.id),
 		inbox: inbox(ids),
 		prs: pulls(`state = 'open' AND projectId IN (${inList})`),
 		contributors: logins.map(({ login }) => ({

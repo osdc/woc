@@ -1,6 +1,6 @@
 import { emailOf, send } from './mail.ts';
 import type { User } from '../types.ts';
-import { accessTokenOf, isAdmin, userByLogin } from './auth.ts';
+import { commentTokenOf, isAdmin, userByLogin } from './auth.ts';
 import { get, run, tx } from './db.ts';
 import { comment } from './github.ts';
 import { activeClaimCount, mentorsProject } from './queries.ts';
@@ -61,7 +61,7 @@ function loadForMentor(mentor: User, claimId: number): ClaimCtx | Result {
 }
 
 async function announce(mentor: User, c: ClaimCtx, text: string): Promise<Result | null> {
-	const token = accessTokenOf(mentor.id);
+	const token = commentTokenOf(mentor.id);
 	if (!token) return null;
 	try {
 		await comment(c.owner, c.repo, c.number, text, token);
