@@ -133,6 +133,8 @@ tx(() => {
 	pr(4, 107, 'demo-ana', 'open', 'Closes #1', 30);
 	pr(9, 108, 'demo-ravi', 'open', 'Work in progress', 30);
 	pr(2, 109, 'demo-kiran', 'closed', 'Fixes #3', 24);
+	run(`UPDATE issues SET claimedBy = (SELECT author FROM pull_requests p WHERE p.projectId = issues.projectId AND p.linkedIssue = issues.number AND p.state = 'merged')
+		WHERE claimedBy IS NULL AND EXISTS (SELECT 1 FROM pull_requests p WHERE p.projectId = issues.projectId AND p.linkedIssue = issues.number AND p.state = 'merged')`);
 	ids.forEach(rescore);
 });
 
