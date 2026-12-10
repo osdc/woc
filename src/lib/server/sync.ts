@@ -111,7 +111,7 @@ async function syncRepo(p: Proj) {
 				`INSERT INTO pull_requests (projectId, number, title, body, url, author, state, reviewState, linkedIssue, mergedAt, createdAt, updatedAt)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (projectId, number) DO UPDATE SET title = excluded.title, body = excluded.body, state = excluded.state,
-				reviewState = excluded.reviewState, linkedIssue = excluded.linkedIssue, mergedAt = excluded.mergedAt, updatedAt = excluded.updatedAt`,
+				reviewState = excluded.reviewState, linkedIssue = CASE WHEN linkedManual = 1 THEN linkedIssue ELSE excluded.linkedIssue END, mergedAt = excluded.mergedAt, updatedAt = excluded.updatedAt`,
 				p.id,
 				pr.number,
 				pr.title,
