@@ -52,7 +52,7 @@ export const leaderboard = (limit = 100) =>
 		FROM (SELECT pr.author AS login, 1 AS merged, pr.points, pr.mergedAt AS at
 			FROM pull_requests pr JOIN projects p ON p.id = pr.projectId AND p.status = 'approved' WHERE pr.points > 0
 			UNION ALL SELECT login, 0, points, NULL FROM point_adjustments) s
-		JOIN users u ON u.login = s.login
+		JOIN users u ON u.login = s.login AND u.blocked = 0
 		GROUP BY u.id HAVING sum(s.points) > 0 ORDER BY points DESC, merged DESC, min(s.at) LIMIT ?`,
 		limit
 	).map((r) => ({ ...r }));
@@ -124,6 +124,9 @@ export function rescore(projectId: number) {
 		'SELECT id, author, state, mergedAt, linkedIssue, points FROM pull_requests WHERE projectId = ?',
 		projectId
 	);
-	const scores = scorePrs(prs, issues, season);
-	for (const pr of prs) if (scores.get(pr.id) !== pr.points) run('UPDATE pull_requests SET points = ? WHERE id = ?', scores.get(pr.id)!, pr.id);
+	const blocked = new Set(all<{ login: string }>('SELECT lower(login) AS login FROM users WHERE blocked = 1').map((u) => u.login));
+	const scores = scorePrs(prs.filter((pr) => !blocked.has(pr.author.toLowerCase())), issues, season);
+	for (const pr of prs) if ((scores.get(pr.id) ?? 0) !== pr.points) run('UPDATE pull_requests SET points = ? WHERE id = ?', scores.get(pr.id) ?? 0, pr.id);
 }
+
+export const rescoreAll = () => all<{ id: number }>('SELECT id FROM projects').forEach((p) => rescore(p.id));

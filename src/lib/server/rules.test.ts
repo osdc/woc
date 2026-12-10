@@ -69,6 +69,7 @@ test('claim blocker rules', () => {
 	assert.match(claimBlocker({ ...ok, applied: false })!, /contributor application/);
 	assert.match(claimBlocker({ ...ok, claimedBy: 'x' })!, /already assigned/);
 	assert.match(claimBlocker({ ...ok, issueOpen: false })!, /closed/);
+	assert.match(claimBlocker({ ...ok, blocked: true })!, /blocked/);
 });
 
 test('claim flow enforces two active claims and mentor ownership', async () => {

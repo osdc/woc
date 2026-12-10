@@ -33,6 +33,7 @@ export function claimIssue(user: User, issueId: number): Result {
 	if (!issue) return fail(404, 'Issue not found.');
 	return tx(() => {
 		const err = claimBlocker({
+			blocked: !!get('SELECT 1 FROM users WHERE id = ? AND blocked = 1', user.id),
 			applied: hasApplied(user.id),
 			issueOpen: issue.state === 'open',
 			claimedBy: issue.claimedBy,
@@ -147,6 +148,7 @@ export async function reassignClaim(mentor: User, claimId: number, login: string
 	const target = userByLogin(login.replace(/^@/, '').trim());
 	if (!target) return fail(404, 'That GitHub user has not signed in to Winter of Code yet.');
 	if (c.state !== 'open') return fail(400, 'This issue is closed.');
+	if (get('SELECT 1 FROM users WHERE id = ? AND blocked = 1', target.id)) return fail(400, `@${target.login} is blocked.`);
 	if (target.login.toLowerCase() === c.claimedBy?.toLowerCase()) return fail(400, `Already assigned to @${target.login}.`);
 	if (activeClaimCount(target.login) >= MAX_ACTIVE_CLAIMS) return fail(400, `@${target.login} already holds ${MAX_ACTIVE_CLAIMS} active claims.`);
 	const err = await announce(commentTokenOf(mentor.id), c, `Reassigned to @${target.login} for OSDC Winter of Code.`);

@@ -122,7 +122,8 @@ const migrations = [
 		reason TEXT NOT NULL,
 		actor TEXT NOT NULL,
 		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
-	);`
+	);`,
+	"ALTER TABLE users ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0; ALTER TABLE users ADD COLUMN blockedReason TEXT NOT NULL DEFAULT '';"
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

@@ -286,7 +286,8 @@ const queues: Record<string, QueueDef> = {
 			};
 		},
 		run: { edit: editProject }
-	}
+	},
+	...toolQueues
 };
 
 const forms: Record<string, FormDef> = {
@@ -368,7 +369,8 @@ export function manifest(): Manifest {
 			{ label: 'Claims waiting', value: n("claims WHERE status = 'pending'"), tone: 'bad' },
 			{ label: 'Merged PRs', value: n("pull_requests WHERE state = 'merged'") },
 			{ label: 'Sync errors', value: syncErrors, tone: syncErrors ? 'bad' : undefined },
-			...health()
+			...health(),
+			...toolStats()
 		],
 		queues: Object.entries(queues).map(([id, q]) => ({ id, ...q.build() })),
 		forms: Object.entries(forms).map(([id, f]) => ({ id, ...f.form })),

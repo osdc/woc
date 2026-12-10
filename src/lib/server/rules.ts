@@ -48,12 +48,14 @@ export function scorePrs(
 }
 
 export function claimBlocker(c: {
+	blocked?: boolean;
 	applied: boolean;
 	issueOpen: boolean;
 	claimedBy: string | null;
 	alreadyClaimed: boolean;
 	activeClaims: number;
 }): string | null {
+	if (c.blocked) return 'Your account is blocked from Winter of Code. Mail info@osdc.dev if you think this is a mistake.';
 	if (!c.applied) return 'Submit the contributor application before claiming issues.';
 	if (!c.issueOpen) return 'This issue is closed.';
 	if (c.claimedBy) return `This issue is already assigned to @${c.claimedBy}.`;
