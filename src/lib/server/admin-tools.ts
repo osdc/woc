@@ -2,7 +2,7 @@ import type { Cell, Form, Queue, Result, Stat, TableData } from '../admin-contra
 import { all, db, get, run, tx } from './db.ts';
 import { reassignClaimAs } from './claims.ts';
 import { send } from './mail.ts';
-import { rescoreAll } from './queries.ts';
+import { leaderboard, rescoreAll } from './queries.ts';
 import { rulesNow, saveRules } from './settings.ts';
 import { sendReminders } from './reminders.ts';
 
@@ -160,6 +160,26 @@ export const toolForms: Record<string, FormDef> = {
 	}
 };
 
+const person = (alias: string) =>
+	`coalesce((SELECT json_extract(answers, '$.fullName') FROM form_submissions WHERE userId = ${alias}.id AND json_extract(answers, '$.fullName') IS NOT NULL ORDER BY id DESC LIMIT 1), ${alias}.name, ${alias}.login) AS name,
+	(SELECT json_extract(answers, '$.email') FROM form_submissions WHERE userId = ${alias}.id AND json_extract(answers, '$.email') IS NOT NULL ORDER BY id DESC LIMIT 1) AS email`;
+const ranked = (cols: string[], pick: (r: Record<string, Cell>, rank: number) => Cell[]): TableData => {
+	const people = new Map(all<{ login: string; name: string; email: string | null }>(`SELECT u.login, ${person('u')} FROM users u`).map((p) => [p.login.toLowerCase(), p]));
+	return { columns: cols, rows: leaderboard(100000).map((r, i) => pick({ ...r, ...people.get(r.login.toLowerCase()) }, i + 1)) };
+};
+
 export const toolTables: Record<string, TableDef> = {
+	final: { title: 'Final leaderboard', data: () => ranked(['rank', 'login', 'name', 'points', 'mergedPrs'], (r, i) => [i, r.login, r.name, r.points, r.merged]) },
+	certificates: { title: 'Certificates', data: () => ranked(['name', 'login', 'email', 'points', 'rank'], (r, i) => [r.name, r.login, r.email, r.points, i]) },
+	mentorThanks: {
+		title: 'Mentor thanks',
+		data: () =>
+			sqlTable(`SELECT u.login, ${person('u')},
+			(SELECT group_concat(p.owner || '/' || p.repo, ', ') FROM project_mentors m JOIN projects p ON p.id = m.projectId AND p.status = 'approved' WHERE m.login = u.login) AS projects,
+			(SELECT count(*) FROM claims c WHERE c.mentor = u.login AND c.status IN ('approved', 'released')) AS claimsApproved,
+			(SELECT count(*) FROM pull_requests pr JOIN project_mentors m ON m.projectId = pr.projectId AND m.login = u.login WHERE pr.state = 'merged') AS prsMerged
+			FROM users u WHERE u.blocked = 0 AND (u.mentorStatus = 'approved' OR u.login IN (SELECT m.login FROM project_mentors m JOIN projects p ON p.id = m.projectId AND p.status = 'approved'))
+			ORDER BY prsMerged DESC, claimsApproved DESC, u.login`)
+	},
 	adjustments: { title: 'Point adjustments', data: () => sqlTable('SELECT login, points, reason, actor, createdAt FROM point_adjustments ORDER BY id DESC') }
 };

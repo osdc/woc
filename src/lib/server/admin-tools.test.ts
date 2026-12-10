@@ -100,3 +100,12 @@ test('rules are data: the form is prefilled, saving rescores, and the claim limi
 	assert.equal((await queueAction('claims', 'reassign', Number(get<{ id: number }>("SELECT id FROM claims WHERE contributor = 'new' AND status = 'approved'")!.id), { to: 'full' }, 'admin')).ok, true);
 	await formAction('rules', { easy: '10', medium: '25', hard: '50', maxClaims: '2' });
 });
+
+test('end-of-season exports rank contributors and list mentors', async () => {
+	await formAction('adjust', { login: 'ana', points: '7', reason: 'Talk' }, 'admin');
+	const final = table('final')!;
+	assert.deepEqual(final.columns, ['rank', 'login', 'name', 'points', 'mergedPrs']);
+	assert.deepEqual(final.rows.find((r) => r[1] === 'ana'), [1, 'ana', 'Ana', 7, 0]);
+	assert.ok(table('certificates')!.rows.every((r) => Number(r[3]) > 0));
+	assert.ok(table('mentorThanks')!.rows.some((r) => r[0] === 'mo'));
+});
