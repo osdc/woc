@@ -17,3 +17,10 @@ The jha VM pulls: `woc-deploy.timer` runs `/opt/woc/deploy.sh` every 2 minutes. 
 - Roll back: `sudo ln -sfn /opt/woc/releases/<sha> /opt/woc/current && sudo systemctl restart woc`
 - List a project: `cd /opt/woc/current && sudo -u woc env DATABASE_PATH=/var/lib/woc/woc.db /opt/woc/node/bin/node scripts/add-project.ts owner/repo medium`, or use the Admin page.
 - Backup: `sudo -u woc /opt/woc/node/bin/node -e "new (require('node:sqlite').DatabaseSync)('/var/lib/woc/woc.db').exec(\"VACUUM INTO '/var/lib/woc/backup.db'\")"`
+
+## Admin
+
+- **Where:** WoC is managed from https://admin.osdc.dev (private repo `osdc/admin`). It calls `/api/admin/*` on `127.0.0.1:7900`.
+- **Signing:** every call is signed with `ADMIN_API_SECRET` from `/etc/woc.env`. The same secret is stored for the `woc` event in the admin database.
+- **Public access:** nginx answers 404 for `/api/admin` on the public host.
+- **Rotating the secret:** set a new value in `/etc/woc.env`, restart `woc`, and paste the same value into the event's settings on admin.osdc.dev.
