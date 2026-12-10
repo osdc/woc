@@ -105,6 +105,18 @@ export const templates = {
 			{ button: ['Open your inbox', '/mentor'] }
 		]
 	}),
+	unfinishedApplication: (v: { name: string; form: string }): Mail => {
+		const what = { contributor: 'contributor application', mentor: 'mentor application', project: 'project proposal' }[v.form] ?? 'application';
+		return {
+			subject: `Your ${what} is not submitted yet`,
+			title: `Finish your ${what}, ${v.name}`,
+			blocks: [
+				`You started your ${what} for Winter of Code but did not submit it. Your answers are saved, so it takes a minute to finish.`,
+				`Applications close on ${day(season.applyCloses)}.`,
+				{ button: ['Finish it', `/apply/${v.form}`] }
+			]
+		};
+	},
 	idleClaim: (v: { name: string; repo: string; number: number }): Mail => ({
 		subject: `Still working on ${v.repo}#${v.number}?`,
 		title: `How is ${v.repo}#${v.number} going?`,

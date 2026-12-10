@@ -123,7 +123,13 @@ const migrations = [
 		actor TEXT NOT NULL,
 		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
 	);`,
-	"ALTER TABLE users ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0; ALTER TABLE users ADD COLUMN blockedReason TEXT NOT NULL DEFAULT '';"
+	"ALTER TABLE users ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0; ALTER TABLE users ADD COLUMN blockedReason TEXT NOT NULL DEFAULT '';",
+	`CREATE TABLE nudges (
+		userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		form TEXT NOT NULL,
+		sentAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+		PRIMARY KEY (userId, form)
+	);`
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

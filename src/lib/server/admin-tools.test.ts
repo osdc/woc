@@ -59,3 +59,14 @@ test('reminders mail mentors with work waiting and contributors idle for 5 days'
 	assert.deepEqual(sendReminders(new Date('2026-12-21T04:30:00Z')), { mentors: 1, contributors: 1 });
 	assert.deepEqual(sendReminders(new Date('2026-12-03T00:00:00Z')), { mentors: 1, contributors: 0 });
 });
+
+test('unfinished applications are counted and nudged once, only when the draft has an email', async () => {
+	const { manifest } = await import('./admin-api.ts');
+	const count = () => manifest().stats.find((s) => s.label === 'Unfinished applications')!.value;
+	const before = count();
+	run("INSERT INTO users (githubId, login, name) VALUES (20, 'dr', 'Dr'), (21, 'ne', 'Ne')");
+	run(`INSERT INTO form_drafts (userId, form, answers) SELECT id, 'contributor', CASE login WHEN 'dr' THEN '{"email":"d@r.io"}' ELSE '{}' END FROM users WHERE login IN ('dr', 'ne')`);
+	assert.equal(count(), before + 2);
+	assert.match((await formAction('nudge', {}, 'admin')).message!, /Nudged 1\./);
+	assert.match((await formAction('nudge', {}, 'admin')).message!, /Nudged 0\./);
+});

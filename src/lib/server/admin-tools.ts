@@ -1,5 +1,6 @@
 import type { Cell, Form, Queue, Result, Stat, TableData } from '../admin-contract.ts';
 import { all, db, get, run, tx } from './db.ts';
+import { send } from './mail.ts';
 import { rescoreAll } from './queries.ts';
 import { sendReminders } from './reminders.ts';
 
@@ -17,7 +18,10 @@ const fail = (message: string): Result => ({ ok: false, message });
 export const userOf = (login: string) =>
 	get<{ id: number; login: string; name: string | null }>('SELECT id, login, name FROM users WHERE login = ? COLLATE NOCASE', login.replace(/^@/, '').trim());
 
-export const toolStats = (): Stat[] => [];
+const UNFINISHED = `FROM form_drafts d JOIN users u ON u.id = d.userId
+	WHERE u.blocked = 0 AND NOT EXISTS (SELECT 1 FROM form_submissions s WHERE s.userId = d.userId AND s.form = d.form)`;
+
+export const toolStats = (): Stat[] => [{ label: 'Unfinished applications', value: get<{ n: number }>(`SELECT count(*) AS n ${UNFINISHED}`)!.n }];
 
 const setBlocked = (id: number, reason: string | null) => {
 	run('UPDATE users SET blocked = ?, blockedReason = ? WHERE id = ?', reason == null ? 0 : 1, reason ?? '', id);
@@ -46,6 +50,22 @@ export const toolQueues: Record<string, QueueDef> = {
 };
 
 export const toolForms: Record<string, FormDef> = {
+	nudge: {
+		form: { title: 'Unfinished applications', submit: 'Nudge them', fields: [] },
+		run: () => {
+			let sent = 0;
+			for (const d of all<{ id: number; login: string; name: string | null; form: string; email: string | null }>(
+				`SELECT u.id, u.login, u.name, d.form, json_extract(d.answers, '$.email') AS email ${UNFINISHED}
+				AND NOT EXISTS (SELECT 1 FROM nudges n WHERE n.userId = d.userId AND n.form = d.form)`
+			)) {
+				if (!d.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) continue;
+				run('INSERT INTO nudges (userId, form) VALUES (?, ?)', d.id, d.form);
+				send(d.email, 'unfinishedApplication', { name: d.name?.split(' ')[0] || d.login, form: d.form });
+				sent++;
+			}
+			return { ok: true, message: `Nudged ${sent}. Drafts without an email, and people already nudged, are skipped.` };
+		}
+	},
 	reminders: {
 		form: { title: 'Weekly reminders', submit: 'Send reminders now', fields: [] },
 		run: () => {
