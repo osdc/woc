@@ -19,6 +19,20 @@ const projects: P[] = [
 	['life2harsh', 'mess-schedular', 'JavaScript', 'JavaScript, HTML, CSS', 'easy', 6, 'The hostel mess menu, always one tap away', 'Shows the current and next meal from the mess schedule. Small codebase, quick wins, real users on campus.', 'npm install && npm start']
 ];
 
+const areas: Record<string, string> = {
+	Resrap: 'Systems and compilers,CLI tools',
+	'resrap-rs': 'Systems and compilers',
+	mommy: 'Backend,Machine learning',
+	minerva: 'Documentation',
+	forum: 'Frontend,Backend',
+	type: 'Frontend,Backend',
+	osdweb: 'Frontend,Design and UX',
+	links: 'Frontend',
+	ytuff: 'CLI tools',
+	stonepen: 'WebAssembly,Systems and compilers',
+	'mess-schedular': 'Frontend'
+};
+
 const users: [id: number, login: string, name: string, mentorStatus: string][] = [
 	[-1, 'demo-admin', 'Demo Admin', 'approved'],
 	[-2, 'demo-mentor', 'Demo Mentor', 'approved'],
@@ -47,7 +61,10 @@ const contributorAnswers = (projects: string[]) => ({
 	year: '2nd year',
 	branch: 'CSE',
 	languages: ['Python', 'JavaScript'],
+	areas: ['Frontend', 'Backend'],
 	git: 3,
+	goal: 'Level up: give me harder work',
+	priorWork: 'A college club site in JavaScript.',
 	learn: 'Ship a real feature end to end and get it reviewed.',
 	hours: '5 to 10',
 	projects
@@ -87,6 +104,7 @@ tx(() => {
 			status === 'proposed' ? uid('demo-neo') : null
 		);
 		const id = get<{ id: number }>('SELECT id FROM projects WHERE owner = ? AND repo = ?', owner, repo)!.id;
+		run('UPDATE projects SET areas = ? WHERE id = ?', areas[repo] ?? '', id);
 		const mentor = owner === 'osdc' ? 'demo-mentor' : owner === 'demo-neo' ? 'demo-neo' : 'demo-mentor-2';
 		run('INSERT OR IGNORE INTO project_mentors (projectId, login) VALUES (?, ?)', id, mentor);
 		if (status === 'approved') ids.push(id);
