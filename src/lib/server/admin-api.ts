@@ -45,6 +45,7 @@ const PROJECT_FIELDS = [
 	{ name: 'tagline', label: 'Tagline' },
 	{ name: 'language', label: 'Language' },
 	{ name: 'stack', label: 'Stack' },
+	{ name: 'areas', label: 'Areas', placeholder: 'Comma separated, e.g. Backend, CLI tools' },
 	{ name: 'difficulty', label: 'Difficulty', options: ['easy', 'medium', 'hard'] },
 	{ name: 'mentors', label: 'Mentors', placeholder: 'GitHub usernames, comma separated' },
 	{ name: 'setup', label: 'Setup notes', long: true }
@@ -105,8 +106,8 @@ const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<strin
 				id: String(p.id),
 				link: `https://github.com/${p.owner}/${p.repo}`,
 				cells: [`${p.owner}/${p.repo}`, p.language, p.difficulty, p.mentors.join(', '), p.openIssues],
-				detail: [{ label: 'Tagline', value: p.tagline }, { label: 'Stack', value: p.stack }, { label: 'Setup', value: p.setup }].filter((d) => d.value),
-				values: { tagline: p.tagline, language: p.language, stack: p.stack, difficulty: p.difficulty, setup: p.setup, mentors: p.mentors.join(', ') }
+				detail: [{ label: 'Tagline', value: p.tagline }, { label: 'Stack', value: p.stack }, { label: 'Areas', value: p.areas.join(', ') }, { label: 'Setup', value: p.setup }].filter((d) => d.value),
+				values: { tagline: p.tagline, language: p.language, stack: p.stack, areas: p.areas.join(', '), difficulty: p.difficulty, setup: p.setup, mentors: p.mentors.join(', ') }
 			}))
 		}),
 		run: {
@@ -115,7 +116,8 @@ const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<strin
 				if (!['easy', 'medium', 'hard'].includes(f.difficulty)) return 'Difficulty must be easy, medium or hard.';
 				const mentors = (f.mentors ?? '').split(/[\s,]+/).map((l) => l.replace(/^@/, '')).filter(Boolean);
 				if (mentors.some((l) => !/^[\w-]{1,39}$/.test(l))) return 'Mentors: GitHub usernames separated by commas.';
-				run('UPDATE projects SET tagline = ?, language = ?, stack = ?, difficulty = ?, setup = ? WHERE id = ?', (f.tagline ?? '').slice(0, 200), (f.language ?? '').slice(0, 40), (f.stack ?? '').slice(0, 120), f.difficulty, (f.setup ?? '').slice(0, 4000), id);
+				const areas = (f.areas ?? '').split(',').map((a) => a.trim()).filter(Boolean).slice(0, 8).join(',');
+				run('UPDATE projects SET tagline = ?, language = ?, stack = ?, areas = ?, difficulty = ?, setup = ? WHERE id = ?', (f.tagline ?? '').slice(0, 200), (f.language ?? '').slice(0, 40), (f.stack ?? '').slice(0, 120), areas, f.difficulty, (f.setup ?? '').slice(0, 4000), id);
 				run('DELETE FROM project_mentors WHERE projectId = ?', id);
 				for (const l of mentors) run('INSERT OR IGNORE INTO project_mentors (projectId, login) VALUES (?, ?)', id, l);
 			}

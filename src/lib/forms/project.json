@@ -65,6 +65,29 @@
 			"max": 160
 		},
 		{
+			"id": "areas",
+			"type": "multi",
+			"label": "Areas",
+			"required": true,
+			"options": [
+				"Frontend",
+				"Backend",
+				"Mobile",
+				"Systems and compilers",
+				"CLI tools",
+				"Databases",
+				"DevOps and CI",
+				"WebAssembly",
+				"Machine learning",
+				"Security",
+				"Embedded",
+				"Game dev",
+				"Documentation",
+				"Design and UX"
+			],
+			"other": true
+		},
+		{
 			"id": "difficulty",
 			"type": "choice",
 			"label": "Difficulty",

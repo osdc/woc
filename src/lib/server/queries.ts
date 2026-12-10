@@ -7,16 +7,17 @@ export const avatarOf = (login: string) =>
 	get<{ avatarUrl: string }>("SELECT avatarUrl FROM users WHERE login = ? AND avatarUrl != ''", login)?.avatarUrl ??
 	`https://github.com/${login}.png`;
 
-const PROJECT_SQL = `SELECT p.id, p.owner, p.repo, p.tagline, p.description, p.language, p.stack, p.source,
+const PROJECT_SQL = `SELECT p.id, p.owner, p.repo, p.tagline, p.description, p.language, p.stack, p.areas, p.source,
 	p.difficulty, p.stars, p.setup, p.status,
 	(SELECT json_group_array(login) FROM project_mentors m WHERE m.projectId = p.id) AS mentors,
 	(SELECT count(*) FROM issues i WHERE i.projectId = p.id AND i.state = 'open') AS openIssues
 	FROM projects p`;
 
-const toProject = (r: Project & { mentors: string }): Project => ({ ...r, mentors: JSON.parse(r.mentors) });
+type ProjectRow = Omit<Project, 'mentors' | 'areas'> & { mentors: string; areas: string };
+const toProject = (r: ProjectRow): Project => ({ ...r, mentors: JSON.parse(r.mentors), areas: r.areas ? r.areas.split(',') : [] });
 
 export const projects = (where = "p.status = 'approved'", ...p: (string | number)[]) =>
-	all<Project & { mentors: string }>(`${PROJECT_SQL} WHERE ${where} ORDER BY p.source = 'org' DESC, p.stars DESC, p.id`, ...p).map(toProject);
+	all<ProjectRow>(`${PROJECT_SQL} WHERE ${where} ORDER BY p.source = 'org' DESC, p.stars DESC, p.id`, ...p).map(toProject);
 
 export const projectBySlug = (owner: string, repo: string) =>
 	projects("p.owner = ? AND p.repo = ? AND p.status = 'approved'", owner, repo)[0] ?? null;

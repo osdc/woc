@@ -40,6 +40,7 @@ export function saveDraft(userId: number, form: FormSchema['id'], questionId: st
 
 const REPO_RE = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
 const SLUG_RE = /\b([\w.-]+)\/([\w.-]+)\b/g;
+const list = (v: unknown) => (Array.isArray(v) ? v : []).map((a) => String(a).replace(/,/g, ' ').trim()).filter(Boolean);
 const logins = (s: unknown) => String(s ?? '').split(/[\s,]+/).map((l) => l.replace(/^@/, '')).filter((l) => /^[\w-]{1,39}$/.test(l));
 
 export function submitForm(user: User, form: FormSchema['id'], posted: Record<string, unknown> = {}): { errors: Record<string, string> } | { ok: true } {
@@ -59,14 +60,15 @@ export function submitForm(user: User, form: FormSchema['id'], posted: Record<st
 		if (form === 'project') {
 			const [, owner, repo] = REPO_RE.exec(String(answers.repoUrl))!;
 			const id = run(
-				`INSERT INTO projects (owner, repo, tagline, description, language, stack, source, difficulty, setup, status, proposedBy)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'proposed', ?)`,
+				`INSERT INTO projects (owner, repo, tagline, description, language, stack, areas, source, difficulty, setup, status, proposedBy)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'proposed', ?)`,
 				owner,
 				repo,
 				String(answers.tagline),
 				String(answers.pitch),
 				String(answers.language),
 				String(answers.stack),
+				list(answers.areas).join(','),
 				owner.toLowerCase() === 'osdc' ? 'org' : 'community',
 				String(answers.difficulty),
 				String(answers.setup),

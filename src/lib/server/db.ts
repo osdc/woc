@@ -112,7 +112,8 @@ const migrations = [
 		syncedAt TEXT,
 		error TEXT
 	);`,
-	'ALTER TABLE users ADD COLUMN canComment INTEGER NOT NULL DEFAULT 0;'
+	'ALTER TABLE users ADD COLUMN canComment INTEGER NOT NULL DEFAULT 0;',
+	"ALTER TABLE projects ADD COLUMN areas TEXT NOT NULL DEFAULT '';"
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

@@ -20,6 +20,7 @@ export interface Project {
 	description: string;
 	language: string;
 	stack: string;
+	areas: string[];
 	source: ProjectSource;
 	difficulty: Difficulty;
 	stars: number;
