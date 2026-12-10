@@ -26,8 +26,7 @@
 		['Do I need open-source experience?', 'No. Easy issues are written for first-timers, and your mentor walks you through forking, branching and opening a pull request.'],
 		['How many issues can I claim?', 'Two at a time. Finish or drop one before claiming the next, so issues do not sit locked.'],
 		['How are points counted?', 'When a pull request that references a claimed issue is merged, you get points by the issue difficulty: easy 10, medium 25, hard 50.'],
-		['Why not Google Forms?', 'Applications use our own open-source forms. You sign in with GitHub, so your application, claims and pull requests stay linked to one account.'],
-		['Who sees my answers?', "Only the OSDC core team and your mentor. The code is public, the data stays on OSDC's server."]
+		['Who sees my answers?', 'Only the OSDC core team and your mentor.']
 	];
 </script>
 
