@@ -36,6 +36,18 @@
 			{#snippet row(p)}<tr><td><a class="pcell" href="https://github.com/{p.owner}/{p.repo}"><b>{p.owner}/{p.repo}</b><small>{p.tagline}</small></a></td><td class="hm">{p.language}</td><td class="hm"><Badge difficulty={p.difficulty} /></td><td class="num">{@render decide('Project', p.id, `${p.owner}/${p.repo}`)}</td></tr>{/snippet}
 		</TreeView>
 	</Frame>
+	<Frame title="Live projects" extra="{data.liveProjects.length} listed">
+		<form class="fb row" method="POST" action="?/addProject" use:enhance>
+			<label class="entry" style="flex:2 1 220px"><span class="sr">Repository</span><input name="slug" required placeholder="owner/repo" /></label>
+			<label class="entry" style="flex:3 1 260px"><span class="sr">Tagline</span><input name="tagline" placeholder="Tagline (defaults to the GitHub description)" /></label>
+			<label class="entry" style="flex:1 1 160px"><span class="sr">Stack</span><input name="stack" placeholder="Stack" /></label>
+			<label class="cb"><span class="sr">Difficulty</span><select name="difficulty"><option>easy</option><option selected>medium</option><option>hard</option></select></label>
+			<Button variant="def">Add project</Button>
+		</form>
+		<TreeView label="Live projects" rows={data.liveProjects} empty="No projects listed yet." cols={['Project', { label: 'Language', hide: true }, { label: 'Difficulty', hide: true }, { label: 'Remove', sr: true }]}>
+			{#snippet row(p)}<tr><td><a class="pcell" href="https://github.com/{p.owner}/{p.repo}"><b>{p.owner}/{p.repo}</b><small>{p.tagline}</small></a></td><td class="hm">{p.language}</td><td class="hm"><Badge difficulty={p.difficulty} /></td><td class="num"><form method="POST" action="?/rejectProject" use:enhance><input type="hidden" name="id" value={p.id} /><Button size="sm" variant="red" aria-label="Remove {p.owner}/{p.repo}">Remove</Button></form></td></tr>{/snippet}
+		</TreeView>
+	</Frame>
 	<Frame title="Export">
 		<div class="fb row">{#each exports as e}<Button href="/admin/export/{e}.csv" download>{e}.csv</Button>{/each}</div>
 	</Frame>

@@ -15,7 +15,8 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"seed": "node scripts/seed.ts",
-		"test": "node --test src/lib/server/"
+		"test": "node --test src/lib/server/",
+		"add-project": "node scripts/add-project.ts"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-node": "^6.0.7",

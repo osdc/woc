@@ -3,6 +3,7 @@ import { usersWhere } from '#lib/server/auth.ts';
 import { all, run, tx } from '#lib/server/db.ts';
 import { linkMentorToProjects } from '#lib/server/forms.ts';
 import { field, requireAdmin } from '#lib/server/guards.ts';
+import { addProject, removeProject } from '#lib/server/projects.ts';
 import { projects } from '#lib/server/queries.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -21,6 +22,7 @@ export const load: PageServerLoad = (event) => {
 	return {
 		pendingMentors: usersWhere("u.mentorStatus = 'pending'"),
 		pendingProjects: projects("p.status = 'proposed'"),
+		liveProjects: projects("p.status = 'approved'"),
 		counts: Object.fromEntries(counts.map((r) => [r.k, r.n]))
 	};
 };
@@ -43,5 +45,11 @@ export const actions: Actions = {
 		run("UPDATE projects SET status = 'approved' WHERE id = ?", id);
 		run("UPDATE users SET mentorStatus = 'approved' WHERE id = (SELECT proposedBy FROM projects WHERE id = ?)", id);
 	}),
-	rejectProject: act((id) => run("UPDATE projects SET status = 'rejected' WHERE id = ?", id))
+	rejectProject: act(removeProject),
+	addProject: async (event) => {
+		requireAdmin(event);
+		const [slug, difficulty, tagline, stack] = await field(event.request, 'slug', 'difficulty', 'tagline', 'stack');
+		const r = addProject(slug, difficulty, tagline, stack);
+		return r.ok ? { success: true } : fail(400, { message: r.message });
+	}
 };

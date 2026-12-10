@@ -54,8 +54,17 @@ const latest = (table: string, projectId: number) =>
 
 async function syncRepo(p: Proj) {
 	const base = `/repos/${p.owner}/${p.repo}`;
-	const [repo] = (await fetchPages<{ stargazers_count: number }>(`${p.id}:repo`, base)) ?? [];
-	if (repo) run('UPDATE projects SET stars = ? WHERE id = ?', repo.stargazers_count, p.id);
+	const [repo] = (await fetchPages<{ stargazers_count: number; description: string | null; language: string | null }>(`${p.id}:repo`, base)) ?? [];
+	if (repo)
+		run(
+			`UPDATE projects SET stars = ?, description = coalesce(?, description), language = CASE WHEN language = '' THEN coalesce(?, '') ELSE language END,
+			tagline = CASE WHEN tagline = '' THEN coalesce(?, '') ELSE tagline END WHERE id = ?`,
+			repo.stargazers_count,
+			repo.description,
+			repo.language,
+			repo.description,
+			p.id
+		);
 
 	const since = latest('issues', p.id);
 	const issues = await fetchPages<GhIssue>(
