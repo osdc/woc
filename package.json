@@ -34,6 +34,7 @@
 		"@oslojs/crypto": "^1.0.1",
 		"@oslojs/encoding": "^1.1.0",
 		"arctic": "^3.7.0",
+		"discord.js": "^14.28.1",
 		"nodemailer": "^10.6.6"
 	}
 }

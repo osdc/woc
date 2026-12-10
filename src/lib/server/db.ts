@@ -130,7 +130,10 @@ const migrations = [
 		sentAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 		PRIMARY KEY (userId, form)
 	);`,
-	'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);'
+	'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);',
+	`ALTER TABLE users ADD COLUMN discordId TEXT;
+	CREATE UNIQUE INDEX users_discord ON users (discordId);
+	CREATE TABLE discord_objects (kind TEXT NOT NULL, key TEXT NOT NULL, discordId TEXT NOT NULL, PRIMARY KEY (kind, key));`
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });
@@ -139,6 +142,7 @@ export const db = new DatabaseSync(env.databasePath);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
 const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+if (process.env.WOC_SKIP_MIGRATIONS && version < migrations.length) throw new Error(`Database schema is at ${version}, need ${migrations.length}. Start the site first.`);
 migrations.slice(version).forEach((sql, i) => {
 	tx(() => {
 		db.exec(sql);
