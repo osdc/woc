@@ -49,19 +49,21 @@ export function claimIssue(user: User, issueId: number): Result {
 	});
 }
 
-function loadForMentor(mentor: User, claimId: number): ClaimCtx | Result {
-	const c = get<ClaimCtx>(
+const loadClaim = (claimId: number) =>
+	get<ClaimCtx>(
 		`SELECT c.id, c.issueId, c.contributor, c.status, i.number, i.claimedBy, i.state, p.owner, p.repo, p.id AS projectId
 		FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId WHERE c.id = ?`,
 		claimId
 	);
+
+function loadForMentor(mentor: User, claimId: number): ClaimCtx | Result {
+	const c = loadClaim(claimId);
 	if (!c) return fail(404, 'Claim not found.');
 	if (!isAdmin(mentor) && !mentorsProject(mentor.login, c.projectId)) return fail(403, 'You do not mentor this project.');
 	return c;
 }
 
-async function announce(mentor: User, c: ClaimCtx, text: string): Promise<Result | null> {
-	const token = commentTokenOf(mentor.id);
+async function announce(token: string | null, c: ClaimCtx, text: string): Promise<Result | null> {
 	if (!token) return null;
 	try {
 		await comment(c.owner, c.repo, c.number, text, token);
@@ -70,6 +72,11 @@ async function announce(mentor: User, c: ClaimCtx, text: string): Promise<Result
 		return fail(502, `Could not comment on GitHub: ${(e as Error).message}`);
 	}
 }
+
+const tokenOfLogin = (login: string) => {
+	const u = userByLogin(login);
+	return u ? commentTokenOf(u.id) : null;
+};
 
 function assignTx(c: ClaimCtx, mentor: string, login: string, claimId: number | null) {
 	tx(() => {
@@ -97,25 +104,41 @@ function assignTx(c: ClaimCtx, mentor: string, login: string, claimId: number | 
 	});
 }
 
-export async function approveClaim(mentor: User, claimId: number): Promise<Result> {
-	const c = loadForMentor(mentor, claimId);
-	if ('ok' in c) return c;
+async function approve(c: ClaimCtx, mentor: string, token: string | null): Promise<Result> {
 	if (c.status !== 'pending') return fail(400, 'This claim was already handled.');
 	if (c.state !== 'open') return fail(400, 'This issue is closed.');
-	const err = await announce(mentor, c, `Assigned to @${c.contributor} for OSDC Winter of Code.`);
+	const err = await announce(token, c, `Assigned to @${c.contributor} for OSDC Winter of Code.`);
 	if (err) return err;
-	assignTx(c, mentor.login, c.contributor, c.id);
+	assignTx(c, mentor, c.contributor, c.id);
 	const u = get<{ id: number; name: string | null }>('SELECT id, name FROM users WHERE login = ?', c.contributor);
-	if (u) send(emailOf(u.id), 'claimApproved', { name: u.name?.split(' ')[0] || c.contributor, repo: `${c.owner}/${c.repo}`, number: c.number, mentor: mentor.login });
+	if (u) send(emailOf(u.id), 'claimApproved', { name: u.name?.split(' ')[0] || c.contributor, repo: `${c.owner}/${c.repo}`, number: c.number, mentor });
 	return { ok: true };
+}
+
+function decline(c: ClaimCtx, mentor: string): Result {
+	if (c.status !== 'pending') return fail(400, 'This claim was already handled.');
+	run("UPDATE claims SET status = 'declined', mentor = ?, decidedAt = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = ?", mentor, c.id);
+	return { ok: true };
+}
+
+export async function approveClaim(mentor: User, claimId: number): Promise<Result> {
+	const c = loadForMentor(mentor, claimId);
+	return 'ok' in c ? c : approve(c, mentor.login, commentTokenOf(mentor.id));
 }
 
 export function declineClaim(mentor: User, claimId: number): Result {
 	const c = loadForMentor(mentor, claimId);
-	if ('ok' in c) return c;
-	if (c.status !== 'pending') return fail(400, 'This claim was already handled.');
-	run("UPDATE claims SET status = 'declined', mentor = ?, decidedAt = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = ?", mentor.login, c.id);
-	return { ok: true };
+	return 'ok' in c ? c : decline(c, mentor.login);
+}
+
+export async function approveClaimAs(login: string, claimId: number): Promise<Result> {
+	const c = loadClaim(claimId);
+	return c ? approve(c, login, tokenOfLogin(login)) : fail(404, 'Claim not found.');
+}
+
+export function declineClaimAs(login: string, claimId: number): Result {
+	const c = loadClaim(claimId);
+	return c ? decline(c, login) : fail(404, 'Claim not found.');
 }
 
 export async function reassignClaim(mentor: User, claimId: number, login: string): Promise<Result> {
@@ -126,18 +149,25 @@ export async function reassignClaim(mentor: User, claimId: number, login: string
 	if (c.state !== 'open') return fail(400, 'This issue is closed.');
 	if (target.login.toLowerCase() === c.claimedBy?.toLowerCase()) return fail(400, `Already assigned to @${target.login}.`);
 	if (activeClaimCount(target.login) >= MAX_ACTIVE_CLAIMS) return fail(400, `@${target.login} already holds ${MAX_ACTIVE_CLAIMS} active claims.`);
-	const err = await announce(mentor, c, `Reassigned to @${target.login} for OSDC Winter of Code.`);
+	const err = await announce(commentTokenOf(mentor.id), c, `Reassigned to @${target.login} for OSDC Winter of Code.`);
 	if (err) return err;
 	assignTx(c, mentor.login, target.login, null);
 	return { ok: true };
 }
 
-export function releaseClaim(user: User, claimId: number): Result {
-	const c = get<{ issueId: number; status: string }>('SELECT issueId, status FROM claims WHERE id = ? AND contributor = ?', claimId, user.login);
+function release(claimId: number, contributor?: string): Result {
+	const c = get<{ issueId: number; status: string; contributor: string }>(
+		'SELECT issueId, status, contributor FROM claims WHERE id = ? AND contributor = coalesce(?, contributor)',
+		claimId,
+		contributor ?? null
+	);
 	if (!c || !['pending', 'approved'].includes(c.status)) return fail(404, 'No active claim to release.');
 	tx(() => {
 		run("UPDATE claims SET status = 'released', decidedAt = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = ?", claimId);
-		if (c.status === 'approved') run('UPDATE issues SET claimedBy = NULL WHERE id = ? AND claimedBy = ?', c.issueId, user.login);
+		if (c.status === 'approved') run('UPDATE issues SET claimedBy = NULL WHERE id = ? AND claimedBy = ?', c.issueId, c.contributor);
 	});
 	return { ok: true };
 }
+
+export const releaseClaim = (user: User, claimId: number) => release(claimId, user.login);
+export const releaseClaimAs = (claimId: number) => release(claimId);

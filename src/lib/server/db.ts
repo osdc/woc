@@ -136,6 +136,7 @@ export const get = <T>(sql: string, ...p: Params) => db.prepare(sql).get(...p) a
 export const run = (sql: string, ...p: Params) => db.prepare(sql).run(...p);
 
 export function tx<T>(fn: () => T): T {
+	if (db.isTransaction) return fn();
 	db.exec('BEGIN IMMEDIATE');
 	try {
 		const r = fn();
