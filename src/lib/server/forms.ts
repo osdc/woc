@@ -1,0 +1,96 @@
+import type { FormSchema, User } from '../types.ts';
+import contributor from '../forms/contributor.json' with { type: 'json' };
+import mentor from '../forms/mentor.json' with { type: 'json' };
+import project from '../forms/project.json' with { type: 'json' };
+import { get, run, tx } from './db.ts';
+import { questionError, validateAnswers } from './rules.ts';
+
+export const schemas = { contributor, mentor, project } as Record<FormSchema['id'], FormSchema>;
+export const formIds = Object.keys(schemas) as FormSchema['id'][];
+export const isFormId = (id: string): id is FormSchema['id'] => id in schemas;
+
+type Answers = Record<string, unknown>;
+
+export const draftOf = (userId: number, form: string): Answers =>
+	JSON.parse(get<{ answers: string }>('SELECT answers FROM form_drafts WHERE userId = ? AND form = ?', userId, form)?.answers ?? '{}');
+
+export const hasSubmitted = (userId: number, form: string) =>
+	!!get('SELECT 1 FROM form_submissions WHERE userId = ? AND form = ?', userId, form);
+
+export function saveDraft(userId: number, form: FormSchema['id'], questionId: string, value: unknown): string | null {
+	const q = schemas[form].questions.find((q) => q.id === questionId);
+	if (!q) return 'Unknown question.';
+	if (JSON.stringify(value ?? null).length > 8000) return 'Answer too long.';
+	const err = questionError({ ...q, required: false }, value);
+	if (err && !(typeof value === 'string' && ['url', 'email'].includes(q.type))) return err;
+	run(
+		`INSERT INTO form_drafts (userId, form, answers) VALUES (?, ?, json_object(?, json(?)))
+		ON CONFLICT (userId, form) DO UPDATE SET answers = json_set(answers, '$.' || json_quote(?), json(?)),
+		updatedAt = strftime('%Y-%m-%dT%H:%M:%fZ')`,
+		userId,
+		form,
+		questionId,
+		JSON.stringify(value ?? null),
+		questionId,
+		JSON.stringify(value ?? null)
+	);
+	return null;
+}
+
+const REPO_RE = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
+const SLUG_RE = /\b([\w.-]+)\/([\w.-]+)\b/g;
+const logins = (s: unknown) => String(s ?? '').split(/[\s,]+/).map((l) => l.replace(/^@/, '')).filter((l) => /^[\w-]{1,39}$/.test(l));
+
+export function submitForm(user: User, form: FormSchema['id'], posted: Record<string, unknown> = {}): { errors: Record<string, string> } | { ok: true } {
+	const ids = new Set(schemas[form].questions.map((q) => q.id));
+	const answers = { ...draftOf(user.id, form), ...Object.fromEntries(Object.entries(posted).filter(([k]) => ids.has(k))) };
+	const errors = validateAnswers(schemas[form], answers);
+	if (form === 'project' && !errors.repoUrl) {
+		const m = REPO_RE.exec(String(answers.repoUrl));
+		if (!m) errors.repoUrl = 'Use a github.com/owner/repo link.';
+		else if (get('SELECT 1 FROM projects WHERE owner = ? AND repo = ?', m[1], m[2])) errors.repoUrl = 'This repository is already listed or proposed.';
+	}
+	if (Object.keys(errors).length) return { errors };
+	tx(() => {
+		if (form !== 'project') run('DELETE FROM form_submissions WHERE userId = ? AND form = ?', user.id, form);
+		run('INSERT INTO form_submissions (userId, form, answers) VALUES (?, ?, ?)', user.id, form, JSON.stringify(answers));
+		if (form === 'mentor' && user.mentorStatus !== 'approved') run("UPDATE users SET mentorStatus = 'pending' WHERE id = ?", user.id);
+		if (form === 'project') {
+			const [, owner, repo] = REPO_RE.exec(String(answers.repoUrl))!;
+			const id = run(
+				`INSERT INTO projects (owner, repo, tagline, description, language, stack, source, difficulty, setup, status, proposedBy)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'proposed', ?)`,
+				owner,
+				repo,
+				String(answers.tagline),
+				String(answers.pitch),
+				String(answers.language),
+				String(answers.stack),
+				owner.toLowerCase() === 'osdc' ? 'org' : 'community',
+				String(answers.difficulty),
+				String(answers.setup),
+				user.id
+			).lastInsertRowid;
+			for (const login of new Set([user.login, ...logins(answers.mentors)]))
+				run('INSERT OR IGNORE INTO project_mentors (projectId, login) VALUES (?, ?)', id, login);
+			run('DELETE FROM form_drafts WHERE userId = ? AND form = ?', user.id, form);
+		}
+	});
+	return { ok: true };
+}
+
+export function linkMentorToProjects(userId: number) {
+	const sub = get<{ answers: string; login: string }>(
+		`SELECT s.answers, u.login FROM form_submissions s JOIN users u ON u.id = s.userId
+		WHERE s.userId = ? AND s.form = 'mentor' ORDER BY s.id DESC`,
+		userId
+	);
+	if (!sub) return;
+	for (const [, owner, repo] of String(JSON.parse(sub.answers).projects ?? '').matchAll(SLUG_RE))
+		run(
+			'INSERT OR IGNORE INTO project_mentors (projectId, login) SELECT id, ? FROM projects WHERE owner = ? AND repo = ?',
+			sub.login,
+			owner,
+			repo
+		);
+}

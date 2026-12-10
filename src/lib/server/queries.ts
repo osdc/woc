@@ -1,0 +1,127 @@
+import type { Claim, Difficulty, InboxItem, Issue, LeaderRow, Project, PullRequest } from '../types.ts';
+import { season } from '../season.ts';
+import { all, get, run } from './db.ts';
+import { scorePrs } from './rules.ts';
+
+export const avatarOf = (login: string) =>
+	get<{ avatarUrl: string }>("SELECT avatarUrl FROM users WHERE login = ? AND avatarUrl != ''", login)?.avatarUrl ??
+	`https://github.com/${login}.png`;
+
+const PROJECT_SQL = `SELECT p.id, p.owner, p.repo, p.tagline, p.description, p.language, p.stack, p.source,
+	p.difficulty, p.stars, p.setup, p.status,
+	(SELECT json_group_array(login) FROM project_mentors m WHERE m.projectId = p.id) AS mentors,
+	(SELECT count(*) FROM issues i WHERE i.projectId = p.id AND i.state = 'open') AS openIssues
+	FROM projects p`;
+
+const toProject = (r: Project & { mentors: string }): Project => ({ ...r, mentors: JSON.parse(r.mentors) });
+
+export const projects = (where = "p.status = 'approved'", ...p: (string | number)[]) =>
+	all<Project & { mentors: string }>(`${PROJECT_SQL} WHERE ${where} ORDER BY p.source = 'org' DESC, p.stars DESC, p.id`, ...p).map(toProject);
+
+export const projectBySlug = (owner: string, repo: string) =>
+	projects("p.owner = ? AND p.repo = ? AND p.status = 'approved'", owner, repo)[0] ?? null;
+
+const ISSUE_SQL = `SELECT id, projectId, number, title, body, url, state, difficulty, labels, author, claimedBy, updatedAt FROM issues`;
+const toIssue = (r: Issue & { labels: string }): Issue => ({ ...r, labels: JSON.parse(r.labels) });
+
+export const issues = (where: string, ...p: (string | number)[]) =>
+	all<Issue & { labels: string }>(`${ISSUE_SQL} WHERE ${where} ORDER BY state = 'open' DESC, updatedAt DESC`, ...p).map(toIssue);
+
+export const issueById = (id: number) => issues('id = ?', id)[0] ?? null;
+
+const CLAIM_SQL = 'SELECT c.id, c.issueId, c.contributor, c.mentor, c.status, c.createdAt FROM claims c';
+export const claims = (where: string, ...p: (string | number)[]) =>
+	all<Claim>(`${CLAIM_SQL} WHERE ${where} ORDER BY c.createdAt DESC`, ...p).map((c) => ({ ...c }));
+
+export const activeClaimCount = (login: string) =>
+	get<{ n: number }>(
+		`SELECT count(*) AS n FROM claims c JOIN issues i ON i.id = c.issueId
+		WHERE c.contributor = ? AND c.status IN ('pending', 'approved') AND i.state = 'open'`,
+		login
+	)!.n;
+
+const PR_SQL = `SELECT id, projectId, number, title, url, author, state, reviewState, linkedIssue, points, updatedAt FROM pull_requests`;
+export const pulls = (where: string, ...p: (string | number)[]) =>
+	all<PullRequest>(`${PR_SQL} WHERE ${where} ORDER BY updatedAt DESC`, ...p).map((r) => ({ ...r }));
+
+export const leaderboard = (limit = 100) =>
+	all<LeaderRow>(
+		`SELECT u.login, coalesce(nullif(u.avatarUrl, ''), 'https://github.com/' || u.login || '.png') AS avatarUrl,
+		count(*) AS merged, sum(pr.points) AS points
+		FROM pull_requests pr JOIN projects p ON p.id = pr.projectId AND p.status = 'approved'
+		JOIN users u ON u.login = pr.author
+		WHERE pr.points > 0
+		GROUP BY u.id ORDER BY points DESC, merged DESC, min(pr.mergedAt) LIMIT ?`,
+		limit
+	).map((r) => ({ ...r }));
+
+export function standing(login: string) {
+	const rows = leaderboard(100000);
+	const i = rows.findIndex((r) => r.login.toLowerCase() === login.toLowerCase());
+	return { points: i < 0 ? 0 : rows[i].points, rank: i < 0 ? null : i + 1 };
+}
+
+export const stats = () => ({
+	...get<{ mentors: number; contributors: number; projects: number; mergedPrs: number }>(
+			`SELECT
+			(SELECT count(*) FROM (SELECT login FROM users WHERE mentorStatus = 'approved'
+				UNION SELECT m.login FROM project_mentors m JOIN projects p ON p.id = m.projectId AND p.status = 'approved')) AS mentors,
+			(SELECT count(DISTINCT userId) FROM form_submissions WHERE form = 'contributor') AS contributors,
+			(SELECT count(*) FROM projects WHERE status = 'approved') AS projects,
+			(SELECT count(*) FROM pull_requests WHERE points > 0) AS mergedPrs`
+	)!
+});
+
+export const mentoredProjectIds = (login: string, admin: boolean) =>
+	all<{ id: number }>(
+		admin
+			? "SELECT id FROM projects WHERE status = 'approved'"
+			: "SELECT p.id FROM projects p JOIN project_mentors m ON m.projectId = p.id WHERE m.login = ? AND p.status = 'approved'",
+		...(admin ? [] : [login])
+	).map((r) => r.id);
+
+export const mentorsProject = (login: string, projectId: number) =>
+	!!get('SELECT 1 FROM project_mentors WHERE projectId = ? AND login = ?', projectId, login);
+
+export function inbox(projectIds: number[]): InboxItem[] {
+	if (!projectIds.length) return [];
+	const ids = projectIds.join(',');
+	const slug = "p.owner || '/' || p.repo";
+	const dayAgo = new Date(Date.now() - 86400000).toISOString();
+	const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+	return all<Omit<InboxItem, 'unread'> & { unread: number }>(
+		`SELECT 'claim' AS kind, c.id, ${slug} AS project, i.title, c.contributor AS "from", 1 AS unread, c.createdAt, i.url
+			FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId
+			WHERE c.status = 'pending' AND p.id IN (${ids})
+		UNION ALL
+		SELECT 'new_issue', i.id, ${slug}, i.title, i.author, i.createdAt > ?, i.createdAt, i.url
+			FROM issues i JOIN projects p ON p.id = i.projectId
+			WHERE i.state = 'open' AND i.claimedBy IS NULL AND i.createdAt > ? AND p.id IN (${ids})
+		UNION ALL
+		SELECT 'pr_review', pr.id, ${slug}, pr.title, pr.author, pr.reviewState = 'none', pr.updatedAt, pr.url
+			FROM pull_requests pr JOIN projects p ON p.id = pr.projectId
+			WHERE pr.state = 'open' AND pr.reviewState != 'approved' AND p.id IN (${ids})
+		ORDER BY 7 DESC`,
+		dayAgo,
+		weekAgo
+	).map((r) => ({ ...r, unread: !!r.unread }));
+}
+
+export function rescore(projectId: number) {
+	const issues = new Map<number, { difficulty: Difficulty | null; owners: Set<string> }>();
+	for (const r of all<{ number: number; difficulty: Difficulty | null; claimedBy: string | null; approved: string | null }>(
+		`SELECT i.number, i.difficulty, i.claimedBy, group_concat(c.contributor) approved FROM issues i
+		 LEFT JOIN claims c ON c.issueId = i.id AND c.status = 'approved' WHERE i.projectId = ? GROUP BY i.id`,
+		projectId
+	))
+		issues.set(r.number, {
+			difficulty: r.difficulty,
+			owners: new Set([r.claimedBy, ...(r.approved?.split(',') ?? [])].filter(Boolean).map((x) => x!.toLowerCase()))
+		});
+	const prs = all<{ id: number; author: string; state: string; mergedAt: string | null; linkedIssue: number | null; points: number }>(
+		'SELECT id, author, state, mergedAt, linkedIssue, points FROM pull_requests WHERE projectId = ?',
+		projectId
+	);
+	const scores = scorePrs(prs, issues, season);
+	for (const pr of prs) if (scores.get(pr.id) !== pr.points) run('UPDATE pull_requests SET points = ? WHERE id = ?', scores.get(pr.id)!, pr.id);
+}

@@ -1,0 +1,19 @@
+{
+	"id": "contributor",
+	"title": "Contribute this winter",
+	"intro": "Six weeks, real repositories, a mentor who reviews your code. Tell us where you are starting from so we can pair you with the right projects. Every answer saves as you go.",
+	"questions": [
+		{ "id": "fullName", "type": "short", "label": "What is your full name?", "help": "As on your college ID. Used only for certificates.", "required": true, "max": 80 },
+		{ "id": "email", "type": "email", "label": "Which email should we use to reach you?", "help": "Mentor matches and season updates go here.", "required": true },
+		{ "id": "year", "type": "choice", "label": "Which year are you in?", "required": true, "options": ["1st year", "2nd year", "3rd year", "4th year", "Postgraduate", "Not a student"] },
+		{ "id": "branch", "type": "choice", "label": "What is your branch?", "required": true, "options": ["CSE", "IT", "ECE", "Biotechnology", "Other"] },
+		{ "id": "languages", "type": "multi", "label": "Which languages can you already write a small program in?", "help": "Pick the ones you could debug without a tutorial open. Honesty helps us match you.", "required": true, "options": ["C", "C++", "Python", "JavaScript", "TypeScript", "Go", "Rust", "Java", "Kotlin", "Elixir", "Shell", "None yet"] },
+		{ "id": "git", "type": "scale", "label": "How comfortable are you with Git and pull requests?", "help": "1: never opened a PR. 5: I rebase and resolve conflicts without thinking.", "required": true, "max": 5 },
+		{ "id": "learn", "type": "long", "label": "What do you want to be able to do by the end of January that you cannot do today?", "help": "Be specific. \"Write a parser in Rust\" beats \"learn Rust\".", "required": true, "max": 1200 },
+		{ "id": "priorWork", "type": "long", "label": "Link anything you have built or contributed to before.", "help": "PRs, repos, projects, blog posts. One per line. Nothing yet is a fine answer; leave it blank.", "max": 2000 },
+		{ "id": "github", "type": "url", "label": "Your best piece of code, as a link.", "help": "A repo or a single file you are proud of. Optional." },
+		{ "id": "hours", "type": "choice", "label": "How many hours a week can you realistically give?", "help": "End-semester exams count. We would rather you say 5 and deliver than say 20 and vanish.", "required": true, "options": ["Under 5", "5 to 10", "10 to 20", "More than 20"] },
+		{ "id": "projects", "type": "multi", "label": "Which projects interest you most?", "help": "Pick up to three. You can still work on any project later.", "required": true, "max": 3, "options": ["osdc/Resrap", "osdc/resrap-rs", "osdc/mommy", "osdc/minerva", "osdc/forum", "osdc/type", "osdc/osdweb", "osdc/links", "life2harsh/ytuff", "life2harsh/stonepen", "life2harsh/mess-schedular", "Not sure yet"] },
+		{ "id": "why", "type": "long", "label": "Anything else your mentor should know?", "help": "Accessibility needs, timezone, a project idea of your own.", "max": 1000 }
+	]
+}

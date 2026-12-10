@@ -1,0 +1,34 @@
+import { releaseClaim } from '#lib/server/claims.ts';
+import { get } from '#lib/server/db.ts';
+import { hasSubmitted } from '#lib/server/forms.ts';
+import { field, requireUser, toAction } from '#lib/server/guards.ts';
+import { avatarOf, claims, issueById, pulls, standing } from '#lib/server/queries.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = (event) => {
+	const user = requireUser(event);
+	const mine = claims('c.contributor = ?', user.login).map((c) => ({
+		...c,
+		issue: issueById(c.issueId)!,
+		project: get<{ slug: string }>(
+			"SELECT p.owner || '/' || p.repo AS slug FROM projects p JOIN issues i ON i.projectId = p.id WHERE i.id = ?",
+			c.issueId
+		)!.slug
+	}));
+	const mentor = mine.find((c) => c.status === 'approved' && c.mentor)?.mentor;
+	return {
+		mentor: mentor ? { login: mentor, avatarUrl: avatarOf(mentor) } : null,
+		claims: mine,
+		prs: pulls('author = ?', user.login),
+		...standing(user.login),
+		applied: hasSubmitted(user.id, 'contributor')
+	};
+};
+
+export const actions: Actions = {
+	release: async (event) => {
+		const user = requireUser(event);
+		const [claimId] = await field(event.request, 'claimId');
+		return toAction(releaseClaim(user, Number(claimId)));
+	}
+};

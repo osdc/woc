@@ -1,4 +1,4 @@
-import type { User } from '$lib/types';
+import type { User } from '#lib/types.ts';
 
 declare global {
 	namespace App {

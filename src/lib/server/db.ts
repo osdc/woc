@@ -1,0 +1,146 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { env } from './env.ts';
+
+const migrations = [
+	`CREATE TABLE users (
+		id INTEGER PRIMARY KEY,
+		githubId INTEGER NOT NULL UNIQUE,
+		login TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		name TEXT,
+		avatarUrl TEXT NOT NULL DEFAULT '',
+		mentorStatus TEXT NOT NULL DEFAULT 'none',
+		accessToken TEXT,
+		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+	);
+	CREATE TABLE sessions (
+		id TEXT PRIMARY KEY,
+		userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		expiresAt INTEGER NOT NULL
+	);
+	CREATE TABLE roles (
+		userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		role TEXT NOT NULL,
+		PRIMARY KEY (userId, role)
+	);
+	CREATE TABLE projects (
+		id INTEGER PRIMARY KEY,
+		owner TEXT NOT NULL COLLATE NOCASE,
+		repo TEXT NOT NULL COLLATE NOCASE,
+		tagline TEXT NOT NULL DEFAULT '',
+		description TEXT NOT NULL DEFAULT '',
+		language TEXT NOT NULL DEFAULT '',
+		stack TEXT NOT NULL DEFAULT '',
+		source TEXT NOT NULL DEFAULT 'community',
+		difficulty TEXT NOT NULL DEFAULT 'medium',
+		stars INTEGER NOT NULL DEFAULT 0,
+		setup TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'proposed',
+		proposedBy INTEGER REFERENCES users(id),
+		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+		UNIQUE (owner, repo)
+	);
+	CREATE TABLE project_mentors (
+		projectId INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+		login TEXT NOT NULL COLLATE NOCASE,
+		PRIMARY KEY (projectId, login)
+	);
+	CREATE TABLE issues (
+		id INTEGER PRIMARY KEY,
+		projectId INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+		number INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		body TEXT NOT NULL DEFAULT '',
+		url TEXT NOT NULL,
+		state TEXT NOT NULL,
+		difficulty TEXT,
+		labels TEXT NOT NULL DEFAULT '[]',
+		author TEXT NOT NULL,
+		claimedBy TEXT COLLATE NOCASE,
+		createdAt TEXT NOT NULL,
+		updatedAt TEXT NOT NULL,
+		UNIQUE (projectId, number)
+	);
+	CREATE TABLE claims (
+		id INTEGER PRIMARY KEY,
+		issueId INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+		contributor TEXT NOT NULL COLLATE NOCASE,
+		mentor TEXT COLLATE NOCASE,
+		status TEXT NOT NULL DEFAULT 'pending',
+		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+		decidedAt TEXT
+	);
+	CREATE INDEX claims_contributor ON claims (contributor, status);
+	CREATE INDEX claims_issue ON claims (issueId, status);
+	CREATE TABLE pull_requests (
+		id INTEGER PRIMARY KEY,
+		projectId INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+		number INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		body TEXT NOT NULL DEFAULT '',
+		url TEXT NOT NULL,
+		author TEXT NOT NULL COLLATE NOCASE,
+		state TEXT NOT NULL,
+		reviewState TEXT NOT NULL DEFAULT 'none',
+		linkedIssue INTEGER,
+		points INTEGER NOT NULL DEFAULT 0,
+		mergedAt TEXT,
+		createdAt TEXT NOT NULL,
+		updatedAt TEXT NOT NULL,
+		UNIQUE (projectId, number)
+	);
+	CREATE INDEX prs_author ON pull_requests (author);
+	CREATE TABLE form_drafts (
+		userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		form TEXT NOT NULL,
+		answers TEXT NOT NULL DEFAULT '{}',
+		updatedAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+		PRIMARY KEY (userId, form)
+	);
+	CREATE TABLE form_submissions (
+		id INTEGER PRIMARY KEY,
+		userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		form TEXT NOT NULL,
+		answers TEXT NOT NULL,
+		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+	);
+	CREATE INDEX submissions_user ON form_submissions (userId, form);
+	CREATE TABLE sync_state (
+		key TEXT PRIMARY KEY,
+		etag TEXT,
+		syncedAt TEXT,
+		error TEXT
+	);`
+];
+
+if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });
+
+export const db = new DatabaseSync(env.databasePath);
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+
+const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+migrations.slice(version).forEach((sql, i) => {
+	tx(() => {
+		db.exec(sql);
+		db.exec(`PRAGMA user_version = ${version + i + 1}`);
+	});
+});
+
+type Params = SQLInputValue[];
+
+export const all = <T>(sql: string, ...p: Params) => db.prepare(sql).all(...p) as T[];
+export const get = <T>(sql: string, ...p: Params) => db.prepare(sql).get(...p) as T | undefined;
+export const run = (sql: string, ...p: Params) => db.prepare(sql).run(...p);
+
+export function tx<T>(fn: () => T): T {
+	db.exec('BEGIN IMMEDIATE');
+	try {
+		const r = fn();
+		db.exec('COMMIT');
+		return r;
+	} catch (e) {
+		db.exec('ROLLBACK');
+		throw e;
+	}
+}

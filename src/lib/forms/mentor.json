@@ -1,0 +1,17 @@
+{
+	"id": "mentor",
+	"title": "Mentor this winter",
+	"intro": "Mentors label issues, approve claims and review pull requests for six weeks. It takes a few hours a week and makes a real difference to someone's first contribution. An admin approves every mentor.",
+	"questions": [
+		{ "id": "fullName", "type": "short", "label": "What is your full name?", "required": true, "max": 80 },
+		{ "id": "email", "type": "email", "label": "Which email should we use to reach you?", "required": true },
+		{ "id": "affiliation", "type": "choice", "label": "How are you connected to OSDC?", "required": true, "options": ["OSDC core team", "JIIT student", "JIIT alumni", "Maintainer from outside JIIT"] },
+		{ "id": "projects", "type": "long", "label": "Which repositories do you maintain or have merge rights on?", "help": "One owner/repo per line, for example osdc/forum. We link you to these projects once you are approved.", "required": true, "max": 1000 },
+		{ "id": "areas", "type": "multi", "label": "Which areas can you review with confidence?", "required": true, "options": ["Frontend", "Backend", "Systems and compilers", "CLI tools", "Databases", "DevOps and CI", "WebAssembly", "Documentation", "Design and UX"] },
+		{ "id": "languages", "type": "multi", "label": "Which languages can you review?", "required": true, "options": ["C", "C++", "Python", "JavaScript", "TypeScript", "Go", "Rust", "Java", "Kotlin", "Elixir", "Shell"] },
+		{ "id": "hours", "type": "choice", "label": "How many hours a week can you mentor?", "required": true, "options": ["2 to 4", "4 to 8", "More than 8"] },
+		{ "id": "turnaround", "type": "choice", "label": "How quickly will you usually review a pull request?", "help": "Slow reviews are the top reason contributors drop out. Pick what you can keep up in exam week.", "required": true, "options": ["Within 24 hours", "Within 2 days", "Within 4 days"] },
+		{ "id": "unavailable", "type": "short", "label": "Any dates you will be away between Dec 22 and Jan 31?", "help": "We will route your inbox to a co-mentor.", "max": 200 },
+		{ "id": "experience", "type": "long", "label": "Have you mentored or reviewed code for others before? Tell us briefly.", "max": 1200 }
+	]
+}
