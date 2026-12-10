@@ -91,6 +91,7 @@ export interface Question {
 	help?: string;
 	required?: boolean;
 	options?: string[];
+	other?: boolean;
 	max?: number;
 }
 

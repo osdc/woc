@@ -80,10 +80,12 @@ export function questionError(q: Question, v: unknown): string | null {
 		case 'email':
 			return typeof v === 'string' && EMAIL_RE.test(v.trim()) ? null : 'Enter a valid email address.';
 		case 'choice':
-			return typeof v === 'string' && (q.options ?? []).includes(v) ? null : 'Pick one of the options.';
-		case 'multi':
-			if (!Array.isArray(v) || !v.every((x) => (q.options ?? []).includes(x))) return 'Pick from the options.';
+			return typeof v === 'string' && ((q.options ?? []).includes(v) || (q.other && v.length <= 80)) ? null : 'Pick one of the options.';
+		case 'multi': {
+			const extra = Array.isArray(v) ? v.filter((x) => !(q.options ?? []).includes(x)) : [];
+			if (!Array.isArray(v) || (extra.length && !(q.other && extra.length === 1 && typeof extra[0] === 'string' && extra[0].length <= 80))) return 'Pick from the options.';
 			return q.max && v.length > q.max ? `Pick at most ${q.max}.` : null;
+		}
 		case 'scale': {
 			const n = Number(v);
 			return Number.isInteger(n) && n >= 1 && n <= (q.max ?? 5) ? null : `Pick a number from 1 to ${q.max ?? 5}.`;

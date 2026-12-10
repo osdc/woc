@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { FormSchema, User } from '../types.ts';
-import { claimBlocker, difficultyFromLabels, linkedIssueNumber, pointsFor, scorePrs, validateAnswers } from './rules.ts';
+import type { FormSchema, Question, User } from '../types.ts';
+import { questionError, claimBlocker, difficultyFromLabels, linkedIssueNumber, pointsFor, scorePrs, validateAnswers } from './rules.ts';
 
 process.env.DATABASE_PATH = ':memory:';
 
@@ -112,4 +112,13 @@ test('only the claimant scores, once per issue', () => {
 		window
 	);
 	assert.deepEqual([s.get(1), s.get(2), s.get(3)], [0, 25, 0]);
+});
+
+test('"something else" answers pass only when the question allows them', () => {
+	const multi: Question = { id: 'l', type: 'multi', label: 'l', options: ['C'], other: true };
+	assert.equal(questionError(multi, ['C', 'Nim']), null);
+	assert.ok(questionError(multi, ['Nim', 'Odin']));
+	assert.ok(questionError({ ...multi, other: false }, ['Nim']));
+	assert.equal(questionError({ ...multi, type: 'choice' }, 'Nim'), null);
+	assert.ok(questionError({ ...multi, type: 'choice', other: false }, 'Nim'));
 });
