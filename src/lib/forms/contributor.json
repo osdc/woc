@@ -77,12 +77,45 @@
 			"other": true
 		},
 		{
+			"id": "areas",
+			"type": "multi",
+			"label": "What you want to work on",
+			"required": true,
+			"options": [
+				"Frontend",
+				"Backend",
+				"Mobile",
+				"Systems and compilers",
+				"CLI tools",
+				"Databases",
+				"DevOps and CI",
+				"WebAssembly",
+				"Machine learning",
+				"Security",
+				"Embedded",
+				"Game dev",
+				"Documentation",
+				"Design and UX"
+			],
+			"other": true
+		},
+		{
 			"id": "git",
 			"type": "scale",
 			"label": "Git and pull requests",
 			"help": "1 = never made a PR. 5 = rebase without thinking.",
 			"required": true,
 			"max": 5
+		},
+		{
+			"id": "goal",
+			"type": "choice",
+			"label": "This winter",
+			"required": true,
+			"options": [
+				"Ship things I can already do",
+				"Level up: give me harder work"
+			]
 		},
 		{
 			"id": "learn",
