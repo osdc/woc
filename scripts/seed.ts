@@ -87,7 +87,7 @@ tx(() => {
 			run('INSERT INTO form_submissions (userId, form, answers) VALUES (?, ?, ?)', uid(login), form, JSON.stringify(answers));
 	};
 	for (const login of ['demo-ana', 'demo-ravi', 'demo-kiran', 'demo-meera']) submit(login, 'contributor', contributorAnswers(['osdc/forum', 'osdc/type']));
-	submit('demo-pending-mentor', 'mentor', { fullName: 'Pending Demo Mentor', email: 'mentor@example.com', affiliation: 'JIIT alumni', projects: 'osdc/links', areas: ['Frontend'], languages: ['JavaScript'], hours: '2 to 4', turnaround: 'Within 2 days' });
+	submit('demo-pending-mentor', 'mentor', { fullName: 'Pending Demo Mentor', email: 'mentor@example.com', affiliation: 'Alumni', projects: 'osdc/links', areas: ['Frontend'], languages: ['JavaScript'], hours: '2 to 4', turnaround: 'Within 2 days' });
 
 	const ids: number[] = [];
 	for (const [owner, repo, language, stack, difficulty, stars, tagline, description, setup] of [

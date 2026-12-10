@@ -33,7 +33,7 @@
 <div class="hero">
 	<div class="wrap hero-g">
 		<div>
-			<span class="chip"><span class="flake" aria-hidden="true"></span>OSDC, JIIT Noida{data.season?.name ? ` · ${data.season.name}` : ''}{range ? ` · ${range}` : ''}</span>
+			<span class="chip"><span class="flake" aria-hidden="true"></span>OSDC{data.season?.name ? ` · ${data.season.name}` : ''}{range ? ` · ${range}` : ''}</span>
 			<h1>Spend the winter shipping <span>real open source.</span></h1>
 			<p class="lead">Pick a project, claim an issue and get every pull request reviewed by a mentor. Open to every student, no prior open-source experience needed.</p>
 			<div class="row">
@@ -134,4 +134,4 @@
 	</div>
 </section>
 
-<footer class="foot"><div class="wrap foot-g"><span><b>OSDC Winter of Code</b> · Open Source Developers Community, JIIT Noida</span><a href="https://github.com/osdc/woc">Source on GitHub</a></div></footer>
+<footer class="foot"><div class="wrap foot-g"><span><b>OSDC Winter of Code</b> · Open Source Developers Community</span><a href="https://github.com/osdc/woc">Source on GitHub</a></div></footer>

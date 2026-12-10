@@ -23,9 +23,9 @@
 			"required": true,
 			"options": [
 				"OSDC core team",
-				"JIIT student",
-				"JIIT alumni",
-				"Maintainer from outside JIIT"
+				"Student",
+				"Alumni",
+				"Outside maintainer"
 			],
 			"other": true
 		},
