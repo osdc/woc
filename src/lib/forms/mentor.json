@@ -1,7 +1,7 @@
 {
 	"id": "mentor",
 	"title": "Mentor this winter",
-	"intro": "Mentors label issues, approve claims and review pull requests for six weeks. It takes a few hours a week and makes a real difference to someone's first contribution. An admin approves every mentor.",
+	"intro": "Mentors label issues, approve claims and review pull requests from 15 Dec to 1 Jan. It takes a few hours a week and makes a real difference to someone's first contribution. An admin approves every mentor.",
 	"questions": [
 		{ "id": "fullName", "type": "short", "label": "What is your full name?", "required": true, "max": 80 },
 		{ "id": "email", "type": "email", "label": "Which email should we use to reach you?", "required": true },

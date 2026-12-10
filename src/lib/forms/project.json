@@ -1,7 +1,7 @@
 {
 	"id": "project",
 	"title": "Propose a project",
-	"intro": "Bring a repository that newcomers can actually ship code to in six weeks. An admin reviews every proposal; approved projects get synced issues, a claim queue and a spot on the leaderboard.",
+	"intro": "Bring a repository that newcomers can actually ship code to between 15 Dec and 1 Jan. An admin reviews every proposal; approved projects get synced issues, a claim queue and a spot on the leaderboard.",
 	"questions": [
 		{ "id": "repoUrl", "type": "url", "label": "What is the GitHub repository URL?", "help": "Public repositories only, for example https://github.com/osdc/forum.", "required": true },
 		{ "id": "tagline", "type": "short", "label": "Describe the project in one line.", "help": "This is the card title on the projects page.", "required": true, "max": 90 },

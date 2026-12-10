@@ -1,7 +1,7 @@
 {
 	"id": "contributor",
 	"title": "Contribute this winter",
-	"intro": "Six weeks, real repositories, a mentor who reviews your code. Tell us where you are starting from so we can pair you with the right projects. Every answer saves as you go.",
+	"intro": "15 Dec to 1 Jan, real repositories, a mentor who reviews your code. Tell us where you are starting from so we can pair you with the right projects. Every answer saves as you go.",
 	"questions": [
 		{ "id": "fullName", "type": "short", "label": "What is your full name?", "help": "As on your college ID. Used only for certificates.", "required": true, "max": 80 },
 		{ "id": "email", "type": "email", "label": "Which email should we use to reach you?", "help": "Mentor matches and season updates go here.", "required": true },
