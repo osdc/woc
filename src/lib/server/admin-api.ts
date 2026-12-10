@@ -55,6 +55,7 @@ const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<strin
 	mentors: {
 		build: () => ({
 			title: 'Mentor applications',
+			detailLabel: 'Application',
 			empty: 'No mentor applications waiting.',
 			columns: MENTOR_COLS,
 			actions: [{ id: 'approve', label: 'Approve', tone: 'def' }, { id: 'reject', label: 'Reject', tone: 'red' }],
@@ -72,6 +73,7 @@ const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<strin
 	proposals: {
 		build: () => ({
 			title: 'Project proposals',
+			detailLabel: 'Proposal',
 			empty: 'No project proposals waiting.',
 			columns: ['Repository', 'Language', 'Difficulty', 'Proposed by', 'Submitted'],
 			actions: [{ id: 'approve', label: 'List it', tone: 'def' }, { id: 'reject', label: 'Reject', tone: 'red' }],
@@ -122,6 +124,7 @@ const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<strin
 	team: {
 		build: () => ({
 			title: 'Approved mentors',
+			detailLabel: 'Application',
 			empty: 'No mentors approved yet.',
 			columns: MENTOR_COLS,
 			actions: [{ id: 'revoke', label: 'Revoke', tone: 'red', confirm: 'Revoke mentor access?' }],
