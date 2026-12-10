@@ -15,5 +15,6 @@ export const env = {
 	syncInterval: Number(e.SYNC_INTERVAL_MS) || 300000,
 	tokenKey: e.TOKEN_KEY || e.GITHUB_CLIENT_SECRET || 'dev-only-key',
 	production: e.NODE_ENV === 'production',
+	adminSecret: e.ADMIN_API_SECRET ?? '',
 	devLogin: e.NODE_ENV !== 'production' && !!e.DEV_LOGIN
 };
