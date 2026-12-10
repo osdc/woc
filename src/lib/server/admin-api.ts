@@ -115,6 +115,7 @@ const waitingPrs = () => all<PrRow>(`${PR_SQL} WHERE ${WAITING_WHERE} ORDER BY p
 const zeroPrs = () => all<PrRow>(`${PR_SQL} WHERE ${ZERO_WHERE} ORDER BY pr.mergedAt DESC`);
 
 function whyZero(pr: PrRow): string {
+	if (get('SELECT 1 FROM users WHERE login = ? AND blocked = 1', pr.author)) return `@${pr.author} is blocked.`;
 	if (pr.linkedIssue == null) return 'No linked issue. The PR does not say Fixes #n.';
 	const i = get<{ difficulty: string | null; claimedBy: string | null }>('SELECT difficulty, claimedBy FROM issues WHERE projectId = ? AND number = ?', pr.projectId, pr.linkedIssue);
 	if (!i) return `Linked issue #${pr.linkedIssue} is not in ${pr.slug}.`;
