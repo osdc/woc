@@ -1,0 +1,6 @@
+[Unit]
+Description=Deploy latest OSDC Winter of Code build
+
+[Service]
+Type=oneshot
+ExecStart=/opt/woc/deploy.sh

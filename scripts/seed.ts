@@ -1,3 +1,4 @@
+if (process.env.NODE_ENV === 'production') throw new Error('seed is for local development only');
 import { get, run, tx } from '../src/lib/server/db.ts';
 import { rescore } from '../src/lib/server/queries.ts';
 import { difficultyFromLabels, linkedIssueNumber } from '../src/lib/server/rules.ts';

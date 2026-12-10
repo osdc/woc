@@ -1,0 +1,19 @@
+# Deploy
+
+Push to `main` → GitHub Actions (`.github/workflows/ci.yml`) type-checks, tests and builds, then uploads `woc.tgz` (build + production `node_modules`) to the `latest` release. No deploy secrets live in GitHub.
+
+The jha VM pulls: `woc-deploy.timer` runs `/opt/woc/deploy.sh` every 2 minutes. It downloads the release, unpacks it into `/opt/woc/releases/<sha>`, switches `/opt/woc/current`, restarts `woc.service`, and rolls back if `http://127.0.0.1:7900/` does not answer within 20 s. The last 3 releases are kept.
+
+## Layout on the VM
+- `/opt/woc/node` — Node 26
+- `/opt/woc/current` — running release (user `woc`)
+- `/var/lib/woc/woc.db` — SQLite database (private, never in git)
+- `/etc/woc.env` — secrets: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_SYNC_TOKEN`, `TOKEN_KEY`, `ADMIN_LOGINS`, `ORIGIN`
+- nginx site `woc` → `127.0.0.1:7900`, TLS by certbot
+
+## Common tasks
+- Deploy now: `sudo systemctl start woc-deploy`
+- Logs: `journalctl -u woc -u woc-deploy -f`
+- Roll back: `sudo ln -sfn /opt/woc/releases/<sha> /opt/woc/current && sudo systemctl restart woc`
+- List a project: `cd /opt/woc/current && sudo -u woc env DATABASE_PATH=/var/lib/woc/woc.db /opt/woc/node/bin/node scripts/add-project.ts owner/repo medium`, or use the Admin page.
+- Backup: `sudo -u woc /opt/woc/node/bin/node -e "new (require('node:sqlite').DatabaseSync)('/var/lib/woc/woc.db').exec(\"VACUUM INTO '/var/lib/woc/backup.db'\")"`

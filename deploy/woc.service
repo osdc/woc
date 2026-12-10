@@ -1,0 +1,18 @@
+[Unit]
+Description=OSDC Winter of Code
+After=network-online.target
+
+[Service]
+User=woc
+WorkingDirectory=/opt/woc/current
+EnvironmentFile=/etc/woc.env
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=7900 DATABASE_PATH=/var/lib/woc/woc.db
+ExecStart=/opt/woc/node/bin/node build
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/woc
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
