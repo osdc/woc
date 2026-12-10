@@ -18,7 +18,7 @@
 
 <svelte:head><title>OSDC Winter of Code</title></svelte:head>
 
-<header class="panel top">
+<header class="panel top" {@attach (el) => { const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--top', `${el.offsetHeight}px`)); ro.observe(el); return () => ro.disconnect(); }}>
 	<a class="pi brand" href="/"><span class="flake" aria-hidden="true"></span>Winter of Code</a>
 	<span class="vsep"></span>
 	<nav class="nav" aria-label="Main">

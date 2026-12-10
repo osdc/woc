@@ -70,7 +70,7 @@
 
 <svelte:head><title>{data.schema.title} - OSDC Winter of Code</title></svelte:head>
 
-<div class="wrap app" style="max-width:960px">
+<div class="wrap app fit" style="max-width:960px">
 	<div><p class="eb">Application</p><h1 style="margin:0 0 6px;font-size:clamp(26px,3vw,36px)">{data.schema.title}</h1><p class="sub">{data.schema.intro}</p></div>
 
 	{#if data.submitted}
@@ -137,9 +137,8 @@
 							</form>
 						{/if}
 					</div>
-					<div style="padding:0 18px 12px"><Progress label="{done} of {n} answered" value={done / Math.max(1, n)} /></div>
 					<div class="as-foot">
-						<span class="fg3 fill" role="status" style="font-size:13px">{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved' : saved === 'failed' ? 'Not saved, check your connection' : ''}</span>
+						<div class="fill" style="min-width:160px"><Progress label="{done} of {n} answered" right={saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved' : saved === 'failed' ? 'Not saved, check your connection' : undefined} value={done / Math.max(1, n)} /></div>
 						<Button onclick={() => go(step - 1)} disabled={step === 0}>Back</Button>
 						{#if q}<Button variant="def" onclick={next}>{step === n - 1 ? 'Review' : 'Next'}</Button>
 						{:else}<Button variant="def" type="submit" form="submit" disabled={qs.some((x) => x.required && !filled(answers[x.id]))}>Submit</Button>{/if}
