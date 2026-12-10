@@ -70,6 +70,8 @@ test('claim blocker rules', () => {
 	assert.match(claimBlocker({ ...ok, claimedBy: 'x' })!, /already assigned/);
 	assert.match(claimBlocker({ ...ok, issueOpen: false })!, /closed/);
 	assert.match(claimBlocker({ ...ok, blocked: true })!, /blocked/);
+	assert.equal(claimBlocker({ ...ok, activeClaims: 3, max: 4 }), null);
+	assert.equal(pointsFor({ state: 'merged', mergedAt: '2026-12-25T00:00:00Z', linkedIssue: 1 }, 'hard', window, { easy: 1, medium: 2, hard: 3 }), 3);
 });
 
 test('claim flow enforces two active claims and mentor ownership', async () => {

@@ -129,7 +129,8 @@ const migrations = [
 		form TEXT NOT NULL,
 		sentAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 		PRIMARY KEY (userId, form)
-	);`
+	);`,
+	'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);'
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

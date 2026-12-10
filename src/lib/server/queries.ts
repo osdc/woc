@@ -2,6 +2,7 @@ import type { Claim, Difficulty, InboxItem, Issue, LeaderRow, Project, PullReque
 import { season } from '../season.ts';
 import { all, get, run } from './db.ts';
 import { scorePrs } from './rules.ts';
+import { rulesNow } from './settings.ts';
 
 export const avatarOf = (login: string) =>
 	get<{ avatarUrl: string }>("SELECT avatarUrl FROM users WHERE login = ? AND avatarUrl != ''", login)?.avatarUrl ??
@@ -125,7 +126,7 @@ export function rescore(projectId: number) {
 		projectId
 	);
 	const blocked = new Set(all<{ login: string }>('SELECT lower(login) AS login FROM users WHERE blocked = 1').map((u) => u.login));
-	const scores = scorePrs(prs.filter((pr) => !blocked.has(pr.author.toLowerCase())), issues, season);
+	const scores = scorePrs(prs.filter((pr) => !blocked.has(pr.author.toLowerCase())), issues, season, rulesNow().points);
 	for (const pr of prs) if ((scores.get(pr.id) ?? 0) !== pr.points) run('UPDATE pull_requests SET points = ? WHERE id = ?', scores.get(pr.id) ?? 0, pr.id);
 }
 

@@ -11,6 +11,8 @@ const PAL = ['#3465a4', '#75507b', '#4e9a06', '#ce5c00', '#8f5902', '#cc0000', '
 const LANG: Record<string, string> = { Go: '#729fcf', Rust: '#ce5c00', Elixir: '#75507b', JavaScript: '#c4a000', TypeScript: '#204a87', Python: '#3465a4', Markdown: '#888a85', Svelte: '#f57900' };
 const sum = (s: string) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 
+export const ptsText = (r?: { points: Record<Difficulty, number> } | null) =>
+	`easy ${r?.points.easy ?? DIFF.easy.pts}, medium ${r?.points.medium ?? DIFF.medium.pts}, hard ${r?.points.hard ?? DIFF.hard.pts}`;
 export const hue = (s: string) => PAL[sum(s) % PAL.length];
 export const langColor = (l: string) => LANG[l.split(/[\s·/]/)[0]] ?? hue(l);
 export const initials = (login: string) => {

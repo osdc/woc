@@ -4,7 +4,8 @@ import { commentTokenOf, isAdmin, userByLogin } from './auth.ts';
 import { get, run, tx } from './db.ts';
 import { comment } from './github.ts';
 import { activeClaimCount, mentorsProject } from './queries.ts';
-import { MAX_ACTIVE_CLAIMS, claimBlocker } from './rules.ts';
+import { claimBlocker } from './rules.ts';
+import { rulesNow } from './settings.ts';
 
 type Result = { ok: true } | { ok: false; status: number; message: string };
 const fail = (status: number, message: string): Result => ({ ok: false, status, message });
@@ -42,7 +43,8 @@ export function claimIssue(user: User, issueId: number): Result {
 				issueId,
 				user.login
 			),
-			activeClaims: activeClaimCount(user.login)
+			activeClaims: activeClaimCount(user.login),
+			max: rulesNow().maxClaims
 		});
 		if (err) return fail(400, err);
 		run('INSERT INTO claims (issueId, contributor) VALUES (?, ?)', issueId, user.login);
@@ -148,7 +150,8 @@ async function reassign(c: ClaimCtx, mentor: string, token: string | null, login
 	if (c.state !== 'open') return fail(400, 'This issue is closed.');
 	if (get('SELECT 1 FROM users WHERE id = ? AND blocked = 1', target.id)) return fail(400, `@${target.login} is blocked.`);
 	if (target.login.toLowerCase() === c.claimedBy?.toLowerCase()) return fail(400, `Already assigned to @${target.login}.`);
-	if (activeClaimCount(target.login) >= MAX_ACTIVE_CLAIMS) return fail(400, `@${target.login} already holds ${MAX_ACTIVE_CLAIMS} active claims.`);
+	const max = rulesNow().maxClaims;
+	if (activeClaimCount(target.login) >= max) return fail(400, `@${target.login} already holds ${max} active claims.`);
 	const err = await announce(token, c, `Reassigned to @${target.login} for OSDC Winter of Code.`);
 	if (err) return err;
 	assignTx(c, mentor, target.login, null);

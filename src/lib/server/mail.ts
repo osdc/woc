@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import { season } from '../season.ts';
 import { get } from './db.ts';
 import { env } from './env.ts';
+import { rulesNow } from './settings.ts';
 
 const e = process.env;
 const enabled = e.MAIL_ENABLED === '1' && !!e.SMTP_PASSWORD;
@@ -28,17 +29,17 @@ interface Mail {
 }
 
 export const templates = {
-	contributorWelcome: (v: { name: string }): Mail => ({
+	contributorWelcome: (v: { name: string }, r = rulesNow()): Mail => ({
 		subject: 'Welcome to OSDC Winter of Code',
 		title: `Welcome aboard, ${v.name}`,
 		blocks: [
 			'Your contributor application is in. Here is how the season works:',
 			{
 				list: [
-					'Pick a project and claim an issue. You can hold two claims at a time.',
+					`Pick a project and claim an issue. You can hold ${r.maxClaims} claims at a time.`,
 					'A mentor approves your claim, and it shows up on the GitHub issue.',
 					'Open a pull request that says "Fixes #<issue number>".',
-					'When it is merged you score points: easy 10, medium 25, hard 50.'
+					`When it is merged you score points: easy ${r.points.easy}, medium ${r.points.medium}, hard ${r.points.hard}.`
 				]
 			},
 			`Coding runs from ${day(season.codingStarts)} to ${day(season.codingEnds)}.`,

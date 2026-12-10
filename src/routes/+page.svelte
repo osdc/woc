@@ -7,7 +7,7 @@
 	import ProjectCard from '#lib/ui/ProjectCard.svelte';
 	import TreeView from '#lib/ui/TreeView.svelte';
 	import Window from '#lib/ui/Window.svelte';
-	import { fmtDate, timeline } from '#lib/ui/util.ts';
+	import { fmtDate, ptsText, timeline } from '#lib/ui/util.ts';
 
 	let { data } = $props();
 	const tl = $derived(timeline(data.season));
@@ -15,19 +15,19 @@
 	const prog = $derived(span ? (Date.now() - span.a) / (span.b - span.a) : 0);
 	const range = $derived(span ? `${fmtDate(tl[0].date)} to ${fmtDate(tl[tl.length - 1].date)}` : '');
 	const stats = $derived(data.stats ?? { mentors: 0, contributors: 0, projects: 0, mergedPrs: 0 });
-	const steps = [
+	const steps = $derived([
 		['Find a project', 'Filter by language and difficulty. Every project has a mentor and labelled issues.'],
 		['Claim an issue', 'One click asks the mentor. Approval shows up on GitHub and in your dashboard.'],
 		['Open a pull request', 'Work in your fork and open a PR that says "Fixes #number".'],
 		['Get reviewed', 'Your mentor reviews the code with you until it is ready to merge.'],
-		['Merge and score', 'Easy 10, medium 25, hard 50 points. Top scorers get swag.']
-	];
-	const faq = [
+		['Merge and score', `Points by difficulty: ${ptsText(data.rules)}. Top scorers get swag.`]
+	]);
+	const faq = $derived([
 		['Do I need open-source experience?', 'No. Easy issues are written for first-timers, and your mentor walks you through forking, branching and opening a pull request.'],
-		['How many issues can I claim?', 'Two at a time. Finish or drop one before claiming the next, so issues do not sit locked.'],
-		['How are points counted?', 'When a pull request that references a claimed issue is merged, you get points by the issue difficulty: easy 10, medium 25, hard 50.'],
+		['How many issues can I claim?', `${data.rules?.maxClaims ?? 2} at a time. Finish or drop one before claiming the next, so issues do not sit locked.`],
+		['How are points counted?', `When a pull request that references a claimed issue is merged, you get points by the issue difficulty: ${ptsText(data.rules)}.`],
 		['Who sees my answers?', 'Only the OSDC core team and your mentor.']
-	];
+	]);
 </script>
 
 <div class="hero">

@@ -10,6 +10,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import TreeView from '#lib/ui/TreeView.svelte';
+	import { ptsText } from '#lib/ui/util.ts';
 
 	let { data, form } = $props();
 	const p = $derived(data.project);
@@ -78,7 +79,7 @@
 						{/snippet}
 					</TreeView>
 				{:else if tab === 'about'}
-					<div class="fb g" style="max-width:70ch"><p style="white-space:pre-line">{p.description || p.tagline}</p><p class="fg2">Points: easy 10, medium 25, hard 50. Mentors set the difficulty label before an issue opens for claims.</p></div>
+					<div class="fb g" style="max-width:70ch"><p style="white-space:pre-line">{p.description || p.tagline}</p><p class="fg2">Points: {ptsText(data.rules)}. Mentors set the difficulty label before an issue opens for claims.</p></div>
 				{:else if tab === 'mentors'}
 					{@render people()}
 				{:else}

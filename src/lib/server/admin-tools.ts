@@ -3,6 +3,7 @@ import { all, db, get, run, tx } from './db.ts';
 import { reassignClaimAs } from './claims.ts';
 import { send } from './mail.ts';
 import { rescoreAll } from './queries.ts';
+import { rulesNow, saveRules } from './settings.ts';
 import { sendReminders } from './reminders.ts';
 
 export type QueueDef = { build: () => Omit<Queue, 'id'>; run: Record<string, (id: number, f: Record<string, string>, actor: string) => unknown> };
@@ -72,6 +73,31 @@ export const toolQueues: Record<string, QueueDef> = {
 };
 
 export const toolForms: Record<string, FormDef> = {
+	rules: {
+		get form() {
+			const r = rulesNow();
+			return {
+				title: 'Rules',
+				submit: 'Save rules',
+				fields: [
+					{ name: 'easy', label: 'Points for easy', value: String(r.points.easy), required: true },
+					{ name: 'medium', label: 'Points for medium', value: String(r.points.medium), required: true },
+					{ name: 'hard', label: 'Points for hard', value: String(r.points.hard), required: true },
+					{ name: 'maxClaims', label: 'Active claims per contributor', value: String(r.maxClaims), required: true }
+				]
+			};
+		},
+		run: (f) => {
+			const [easy, medium, hard, maxClaims] = ['easy', 'medium', 'hard', 'maxClaims'].map((k) => Number(f[k]));
+			if (![easy, medium, hard].every((n) => Number.isInteger(n) && n >= 0 && n <= 1000)) return fail('Points: whole numbers from 0 to 1000.');
+			if (!Number.isInteger(maxClaims) || maxClaims < 1 || maxClaims > 10) return fail('Active claims: a whole number from 1 to 10.');
+			const old = rulesNow().points;
+			saveRules({ points: { easy, medium, hard }, maxClaims });
+			const rescored = old.easy !== easy || old.medium !== medium || old.hard !== hard;
+			if (rescored) tx(rescoreAll);
+			return { ok: true, message: rescored ? 'Saved. Every merged PR was rescored.' : 'Saved.' };
+		}
+	},
 	nudge: {
 		form: { title: 'Unfinished applications', submit: 'Nudge them', fields: [] },
 		run: () => {

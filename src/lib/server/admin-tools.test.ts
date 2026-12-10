@@ -86,3 +86,17 @@ test('reassigning an active claim moves it in one step and respects blocks and t
 	assert.equal(get<{ mentor: string }>("SELECT mentor FROM claims WHERE contributor = 'new' AND status = 'approved'")!.mentor, 'admin');
 	assert.equal((await queueAction('claims', 'reassign', claim, { to: 'old' }, 'admin')).ok, false);
 });
+
+test('rules are data: the form is prefilled, saving rescores, and the claim limit follows', async () => {
+	const { manifest } = await import('./admin-api.ts');
+	const { rulesNow } = await import('./settings.ts');
+	const prefill = () => Object.fromEntries(manifest().forms.find((f) => f.id === 'rules')!.fields.map((x) => [x.name, x.value]));
+	assert.deepEqual(prefill(), { easy: '10', medium: '25', hard: '50', maxClaims: '2' });
+	assert.equal((await formAction('rules', { easy: '-1', medium: '25', hard: '50', maxClaims: '2' })).ok, false);
+	assert.equal((await formAction('rules', { easy: '10', medium: '25', hard: '50', maxClaims: '0' })).ok, false);
+	assert.match((await formAction('rules', { easy: '12', medium: '25', hard: '50', maxClaims: '3' })).message!, /rescored/);
+	assert.deepEqual(rulesNow(), { points: { easy: 12, medium: 25, hard: 50 }, maxClaims: 3 });
+	assert.equal(prefill().easy, '12');
+	assert.equal((await queueAction('claims', 'reassign', Number(get<{ id: number }>("SELECT id FROM claims WHERE contributor = 'new' AND status = 'approved'")!.id), { to: 'full' }, 'admin')).ok, true);
+	await formAction('rules', { easy: '10', medium: '25', hard: '50', maxClaims: '2' });
+});

@@ -22,25 +22,27 @@ export function linkedIssueNumber(body: string | null | undefined, title = ''): 
 export function pointsFor(
 	pr: { state: string; mergedAt: string | null; linkedIssue: number | null },
 	issueDifficulty: Difficulty | null | undefined,
-	window: { codingStarts: string; codingEnds: string }
+	window: { codingStarts: string; codingEnds: string },
+	points: Record<Difficulty, number> = POINTS
 ): number {
 	if (pr.state !== 'merged' || !pr.mergedAt || pr.linkedIssue == null || issueDifficulty === undefined) return 0;
 	const t = Date.parse(pr.mergedAt);
 	if (t < Date.parse(window.codingStarts) || t > Date.parse(window.codingEnds)) return 0;
-	return POINTS[issueDifficulty ?? 'easy'];
+	return points[issueDifficulty ?? 'easy'];
 }
 
 export function scorePrs(
 	prs: { id: number; author: string; state: string; mergedAt: string | null; linkedIssue: number | null }[],
 	issues: Map<number, { difficulty: Difficulty | null; owners: Set<string> }>,
-	window: { codingStarts: string; codingEnds: string }
+	window: { codingStarts: string; codingEnds: string },
+	points: Record<Difficulty, number> = POINTS
 ): Map<number, number> {
 	const out = new Map<number, number>(),
 		taken = new Set<number>();
 	for (const pr of [...prs].sort((a, b) => (a.mergedAt ?? '~').localeCompare(b.mergedAt ?? '~'))) {
 		const issue = pr.linkedIssue == null ? undefined : issues.get(pr.linkedIssue);
 		const ok = issue && !taken.has(pr.linkedIssue!) && issue.owners.has(pr.author.toLowerCase());
-		const pts = ok ? pointsFor(pr, issue.difficulty, window) : 0;
+		const pts = ok ? pointsFor(pr, issue.difficulty, window, points) : 0;
 		if (pts) taken.add(pr.linkedIssue!);
 		out.set(pr.id, pts);
 	}
@@ -54,13 +56,15 @@ export function claimBlocker(c: {
 	claimedBy: string | null;
 	alreadyClaimed: boolean;
 	activeClaims: number;
+	max?: number;
 }): string | null {
 	if (c.blocked) return 'Your account is blocked from Winter of Code. Mail info@osdc.dev if you think this is a mistake.';
 	if (!c.applied) return 'Submit the contributor application before claiming issues.';
 	if (!c.issueOpen) return 'This issue is closed.';
 	if (c.claimedBy) return `This issue is already assigned to @${c.claimedBy}.`;
 	if (c.alreadyClaimed) return 'You already have a claim on this issue.';
-	if (c.activeClaims >= MAX_ACTIVE_CLAIMS) return `You can hold at most ${MAX_ACTIVE_CLAIMS} active claims. Finish or release one first.`;
+	const max = c.max ?? MAX_ACTIVE_CLAIMS;
+	if (c.activeClaims >= max) return `You can hold at most ${max} active claims. Finish or release one first.`;
 	return null;
 }
 
