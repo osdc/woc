@@ -18,5 +18,6 @@ if ! curl -fsS -o /dev/null "http://127.0.0.1:$PORT/"; then
 	[ -n "$prev" ] && ln -sfn "$prev" "$APP/current" && systemctl restart woc
 	exit 1
 fi
+systemctl try-restart woc-bot || true
 echo "deployed $(cat "$APP/current/REVISION")"
 ls -1dt "$APP"/releases/* | tail -n +4 | xargs -r rm -rf

@@ -1,0 +1,19 @@
+[Unit]
+Description=OSDC Winter of Code Discord bot
+After=network-online.target woc.service
+
+[Service]
+User=woc
+WorkingDirectory=/opt/woc/current
+EnvironmentFile=/etc/woc.env
+Environment=NODE_ENV=production DATABASE_PATH=/var/lib/woc/woc.db WOC_SKIP_MIGRATIONS=1
+ExecStart=/opt/woc/node/bin/node bot/main.ts
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/woc
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

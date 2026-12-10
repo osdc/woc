@@ -29,7 +29,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           mkdir -p pkg/src/lib
-          cp -r build package.json package-lock.json scripts pkg/
+          cp -r build bot package.json package-lock.json scripts pkg/
           cp -r src/lib/server src/lib/types.ts src/lib/season.ts src/lib/forms src/lib/admin-contract.ts pkg/src/lib/
           (cd pkg && npm ci --omit=dev --ignore-scripts)
           echo "${GITHUB_SHA}" > pkg/REVISION
