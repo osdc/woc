@@ -1,6 +1,7 @@
 import type { Cell, Form, Queue, Result, Stat, TableData } from '../admin-contract.ts';
 import { all, db, get, run, tx } from './db.ts';
 import { rescoreAll } from './queries.ts';
+import { sendReminders } from './reminders.ts';
 
 export type QueueDef = { build: () => Omit<Queue, 'id'>; run: Record<string, (id: number, f: Record<string, string>, actor: string) => unknown> };
 export type FormDef = { form: Omit<Form, 'id'>; run: (f: Record<string, string>, actor: string) => Result | Promise<Result> };
@@ -45,6 +46,13 @@ export const toolQueues: Record<string, QueueDef> = {
 };
 
 export const toolForms: Record<string, FormDef> = {
+	reminders: {
+		form: { title: 'Weekly reminders', submit: 'Send reminders now', fields: [] },
+		run: () => {
+			const r = sendReminders();
+			return { ok: true, message: `Mailed ${r.mentors} mentors and ${r.contributors} idle contributors. They also go out every Monday at 10:00 IST.` };
+		}
+	},
 	block: {
 		form: {
 			title: 'Block user',

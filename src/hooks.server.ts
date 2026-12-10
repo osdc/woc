@@ -1,10 +1,13 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { SESSION_COOKIE, cookieOptions, validateSession } from '#lib/server/auth.ts';
+import { startReminders } from '#lib/server/reminders.ts';
 import { startSync } from '#lib/server/sync.ts';
 
 export const init: ServerInit = () => {
-	if (!building) startSync();
+	if (building) return;
+	startSync();
+	startReminders();
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

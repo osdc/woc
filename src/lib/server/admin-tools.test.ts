@@ -38,3 +38,24 @@ test('blocking releases claims, zeroes points and hides from the leaderboard; un
 	assert.deepEqual(await queueAction('blocked', 'unblock', bo), { ok: true });
 	assert.equal(get<{ blocked: number }>('SELECT blocked FROM users WHERE id = ?', bo)!.blocked, 0);
 });
+
+test('reminders run Mondays from 10:00 IST in season, once a day', async () => {
+	const { reminderDue } = await import('./reminders.ts');
+	const mon = new Date('2026-12-21T04:30:00Z');
+	assert.equal(reminderDue(mon, null), true);
+	assert.equal(reminderDue(mon, '2026-12-21'), false);
+	assert.equal(reminderDue(new Date('2026-12-21T04:29:00Z'), null), false);
+	assert.equal(reminderDue(new Date('2026-12-22T04:30:00Z'), null), false);
+	assert.equal(reminderDue(new Date('2027-01-11T04:30:00Z'), null), false);
+});
+
+test('reminders mail mentors with work waiting and contributors idle for 5 days', async () => {
+	const { sendReminders } = await import('./reminders.ts');
+	run("INSERT INTO users (githubId, login, name) VALUES (10, 'mo', 'Mo'), (11, 'di', 'Di')");
+	run("INSERT INTO form_submissions (userId, form, answers) SELECT id, 'contributor', '{\"email\":\"x@y.z\"}' FROM users WHERE login IN ('mo', 'di')");
+	run("INSERT INTO project_mentors (projectId, login) VALUES (1, 'mo')");
+	const a = seedIssue(5), b = seedIssue(6);
+	run("INSERT INTO claims (issueId, contributor, status, decidedAt) VALUES (?, 'di', 'approved', '2026-12-01T00:00:00Z'), (?, 'di', 'pending', NULL)", a, b);
+	assert.deepEqual(sendReminders(new Date('2026-12-21T04:30:00Z')), { mentors: 1, contributors: 1 });
+	assert.deepEqual(sendReminders(new Date('2026-12-03T00:00:00Z')), { mentors: 1, contributors: 0 });
+});

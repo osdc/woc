@@ -94,6 +94,26 @@ export const templates = {
 			{ button: ['Open the issue', `https://github.com/${v.repo}/issues/${v.number}`] },
 			'If you cannot finish it, release the claim from your dashboard so someone else can pick it up.'
 		]
+	}),
+	mentorDigest: (v: { name: string; claims: number; prs: number }): Mail => ({
+		subject: `Waiting on you: ${v.claims} claims, ${v.prs} pull requests`,
+		title: `Your weekly digest, ${v.name}`,
+		blocks: [
+			'Contributors on your projects are waiting for you:',
+			{ list: [`${v.claims} claims to approve or decline`, `${v.prs} pull requests to review`] },
+			'A quick answer keeps them going, even if it is a no.',
+			{ button: ['Open your inbox', '/mentor'] }
+		]
+	}),
+	idleClaim: (v: { name: string; repo: string; number: number }): Mail => ({
+		subject: `Still working on ${v.repo}#${v.number}?`,
+		title: `How is ${v.repo}#${v.number} going?`,
+		blocks: [
+			`Hi ${v.name}, your claim was approved a while ago and we have not seen a pull request yet.`,
+			`Stuck? Ask on the issue, your mentor will help. Open a draft pull request that says "Fixes #${v.number}" early, so they can see where you are.`,
+			'If you cannot finish it, release the claim from your dashboard so someone else can pick it up.',
+			{ button: ['Open your dashboard', '/dashboard'] }
+		]
 	})
 };
 

@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { render, templates } from '../src/lib/server/mail.ts';
 
 const out = process.argv[2] ?? 'mail-preview';
-const sample = { name: 'Ana', repo: 'osdc/Resrap', number: 12, mentor: 'mentor-handle', path: '/projects/osdc/Resrap' };
+const sample = { name: 'Ana', repo: 'osdc/Resrap', number: 12, mentor: 'mentor-handle', claims: 3, prs: 2, path: '/projects/osdc/Resrap' };
 mkdirSync(out, { recursive: true });
 const index: string[] = [];
 for (const [name, fn] of Object.entries(templates)) {
