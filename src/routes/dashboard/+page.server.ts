@@ -3,6 +3,7 @@ import { get } from '#lib/server/db.ts';
 import { hasSubmitted } from '#lib/server/forms.ts';
 import { field, requireUser, toAction } from '#lib/server/guards.ts';
 import { avatarOf, claims, issueById, pulls, standing } from '#lib/server/queries.ts';
+import { recommend } from '#lib/server/recommend.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => {
@@ -21,7 +22,8 @@ export const load: PageServerLoad = (event) => {
 		claims: mine,
 		prs: pulls('author = ?', user.login),
 		...standing(user.login),
-		applied: hasSubmitted(user.id, 'contributor')
+		applied: hasSubmitted(user.id, 'contributor'),
+		picks: recommend(user.id)
 	};
 };
 

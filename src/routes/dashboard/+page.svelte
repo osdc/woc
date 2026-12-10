@@ -39,6 +39,31 @@
 		<Notice><b>Next step:</b> changes were requested on #{change.number} {change.title}. Reply or push a fix.{#snippet action()}<Button size="sm" variant="def" href={change.url}>Open pull request</Button>{/snippet}</Notice>
 	{/if}
 
+	{#if data.picks?.projects.length}
+		{@const pk = data.picks}
+		<Frame title="Picked for you" extra="Your level: {pk.level}{pk.target !== pk.level ? `, aiming for ${pk.target}` : ''}">
+			<ul class="picks">
+				{#each pk.projects as m}
+					<li>
+						<a class="pcell" href="/projects/{m.project.owner}/{m.project.repo}"><b>{m.project.owner}/{m.project.repo}</b><small>{m.project.tagline}</small></a>
+						<span class="row">{#each m.reasons as r}<span class="chip">{r}</span>{/each}</span>
+					</li>
+				{/each}
+			</ul>
+			{#if pk.issues.length}
+				<TreeView label="Issues picked for you" rows={pk.issues} cols={['Issue at your target level', { label: 'Project', hide: true }, { label: 'Claim', sr: true }]}>
+					{#snippet row(i)}
+						<tr>
+							<td><a href={i.url}>#{i.number} {i.title}</a></td>
+							<td class="hm mono"><a href="/projects/{i.project}">{i.project}</a></td>
+							<td class="num"><Button size="sm" href="/projects/{i.project}">Open to claim</Button></td>
+						</tr>
+					{/snippet}
+				</TreeView>
+			{/if}
+		</Frame>
+	{/if}
+
 	<div class="g2">
 		<div class="col">
 			<Frame title="Claimed issues" extra="{active.length} of 2 slots">
