@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { usersWhere } from '#lib/server/auth.ts';
-import { all, run, tx } from '#lib/server/db.ts';
+import { all, get, run, tx } from '#lib/server/db.ts';
+import { emailOf, send } from '#lib/server/mail.ts';
 import { linkMentorToProjects } from '#lib/server/forms.ts';
 import { field, requireAdmin } from '#lib/server/guards.ts';
 import { addProject, removeProject } from '#lib/server/projects.ts';
@@ -27,6 +28,11 @@ export const load: PageServerLoad = (event) => {
 	};
 };
 
+const notify = (userId: number, fn: (to: string | null, name: string) => void) => {
+	const u = get<{ login: string; name: string | null }>('SELECT login, name FROM users WHERE id = ?', userId);
+	if (u) fn(emailOf(userId), u.name?.split(' ')[0] || u.login);
+};
+
 const act = (fn: (id: number) => unknown): Actions[string] => async (event) => {
 	requireAdmin(event);
 	const id = Number((await field(event.request, 'id'))[0]);
@@ -39,11 +45,14 @@ export const actions: Actions = {
 	approveMentor: act((id) => {
 		run("UPDATE users SET mentorStatus = 'approved' WHERE id = ?", id);
 		linkMentorToProjects(id);
+		notify(id, (to, name) => send(to, 'mentorApproved', { name }));
 	}),
 	rejectMentor: act((id) => run("UPDATE users SET mentorStatus = 'rejected' WHERE id = ?", id)),
 	approveProject: act((id) => {
 		run("UPDATE projects SET status = 'approved' WHERE id = ?", id);
 		run("UPDATE users SET mentorStatus = 'approved' WHERE id = (SELECT proposedBy FROM projects WHERE id = ?)", id);
+		const p = get<{ owner: string; repo: string; proposedBy: number | null }>('SELECT owner, repo, proposedBy FROM projects WHERE id = ?', id);
+		if (p?.proposedBy) notify(p.proposedBy, (to, name) => send(to, 'projectListed', { name, repo: `${p.owner}/${p.repo}`, path: `/projects/${p.owner}/${p.repo}` }));
 	}),
 	rejectProject: act(removeProject),
 	addProject: async (event) => {

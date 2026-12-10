@@ -1,3 +1,4 @@
+import { emailOf, send } from './mail.ts';
 import type { User } from '../types.ts';
 import { accessTokenOf, isAdmin, userByLogin } from './auth.ts';
 import { get, run, tx } from './db.ts';
@@ -104,6 +105,8 @@ export async function approveClaim(mentor: User, claimId: number): Promise<Resul
 	const err = await announce(mentor, c, `Assigned to @${c.contributor} for OSDC Winter of Code.`);
 	if (err) return err;
 	assignTx(c, mentor.login, c.contributor, c.id);
+	const u = get<{ id: number; name: string | null }>('SELECT id, name FROM users WHERE login = ?', c.contributor);
+	if (u) send(emailOf(u.id), 'claimApproved', { name: u.name?.split(' ')[0] || c.contributor, repo: `${c.owner}/${c.repo}`, number: c.number, mentor: mentor.login });
 	return { ok: true };
 }
 

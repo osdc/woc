@@ -1,3 +1,4 @@
+import { emailOf, send } from './mail.ts';
 import type { FormSchema, User } from '../types.ts';
 import contributor from '../forms/contributor.json' with { type: 'json' };
 import mentor from '../forms/mentor.json' with { type: 'json' };
@@ -76,6 +77,11 @@ export function submitForm(user: User, form: FormSchema['id'], posted: Record<st
 			run('DELETE FROM form_drafts WHERE userId = ? AND form = ?', user.id, form);
 		}
 	});
+	const name = user.name?.split(' ')[0] || user.login,
+		to = typeof answers.email === 'string' ? answers.email : emailOf(user.id);
+	if (form === 'contributor') send(to, 'contributorWelcome', { name });
+	else if (form === 'mentor') send(to, 'mentorReceived', { name });
+	else send(to, 'projectReceived', { name, repo: REPO_RE.exec(String(answers.repoUrl))!.slice(1, 3).join('/') });
 	return { ok: true };
 }
 
