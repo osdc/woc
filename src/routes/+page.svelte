@@ -20,12 +20,13 @@
 		['Claim an issue', 'One click asks the mentor. Approval shows up on GitHub and in your dashboard.'],
 		['Open a pull request', 'Work in your fork and open a PR that says "Fixes #number".'],
 		['Get reviewed', 'Your mentor reviews the code with you until it is ready to merge.'],
-		['Merge and score', `Points by difficulty: ${ptsText(data.rules)}. Top scorers get swag.`]
+		['Merge and score', `Points by difficulty: ${ptsText(data.rules)}. Prizes: TBD.`]
 	]);
 	const faq = $derived([
 		['Do I need open-source experience?', 'No. Easy issues are written for first-timers, and your mentor walks you through forking, branching and opening a pull request.'],
 		['How many issues can I claim?', `${data.rules?.maxClaims ?? 2} at a time. Finish or drop one before claiming the next, so issues do not sit locked.`],
 		['How are points counted?', `When a pull request that references a claimed issue is merged, you get points by the issue difficulty: ${ptsText(data.rules)}.`],
+		['What are the prizes?', 'TBD. We will announce them before coding ends.'],
 		['Who sees my answers?', 'Only the OSDC core team and your mentor.']
 	]);
 </script>
@@ -110,7 +111,7 @@
 			{#if span}<div style="margin-top:18px"><Progress label="Season progress" value={prog} right={prog <= 0 ? `Starts ${fmtDate(tl[0].date)}` : undefined} /></div>{/if}
 		</div>
 		<div class="col" id="roles">
-			<Frame class="role"><h3>For contributors</h3><ul><li>Any year, any branch, any level</li><li>Work on real issues with a mentor</li><li>Points, certificates and swag</li></ul><Button variant="def" href="/apply/contributor">Apply as contributor</Button></Frame>
+			<Frame class="role"><h3>For contributors</h3><ul><li>Any year, any branch, any level</li><li>Work on real issues with a mentor</li><li>Points and certificates. Prizes: TBD</li></ul><Button variant="def" href="/apply/contributor">Apply as contributor</Button></Frame>
 			<Frame class="role"><h3>For mentors</h3><ul><li>Bring your own repo or adopt an OSDC one</li><li>Approve claims and review PRs in one inbox</li><li>About 2 hours a week</li></ul><div class="row"><Button variant="red" href="/apply/mentor">Become a mentor</Button><Button href="/apply/project">Propose a project</Button></div></Frame>
 		</div>
 	</div>

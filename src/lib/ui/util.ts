@@ -33,6 +33,6 @@ const STEPS: [keyof Omit<Season, 'name'>, string][] = [
 	['applyOpens', 'Applications open'],
 	['applyCloses', 'Applications close'],
 	['codingStarts', 'Coding starts'],
-	['codingEnds', 'Coding ends, results and swag']
+	['codingEnds', 'Coding ends, results announced']
 ];
 export const timeline = (s?: Season | null): TimelineEntry[] => (s ? STEPS.map(([k, label]) => ({ date: s[k], label, days: daysUntil(s[k]) })) : []);
