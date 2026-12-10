@@ -41,9 +41,17 @@ const mentorItem = (u: U) => {
 	const { a, at } = subOf(u.id, 'mentor');
 	return { id: String(u.id), person: u, link: `https://github.com/${u.login}`, cells: [str(a.fullName) || u.name, str(a.affiliation), str(a.projects), str(a.hours), day(at)], detail: detail('mentor', a) };
 };
+const PROJECT_FIELDS = [
+	{ name: 'tagline', label: 'Tagline' },
+	{ name: 'language', label: 'Language' },
+	{ name: 'stack', label: 'Stack' },
+	{ name: 'difficulty', label: 'Difficulty', options: ['easy', 'medium', 'hard'] },
+	{ name: 'mentors', label: 'Mentors', placeholder: 'GitHub usernames, comma separated' },
+	{ name: 'setup', label: 'Setup notes', long: true }
+];
 const MENTOR_COLS = ['Name', 'Connection', 'Repos', 'Hours/week', 'Applied'];
 
-const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<string, (id: number) => unknown> }> = {
+const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<string, (id: number, f: Record<string, string>) => unknown> }> = {
 	mentors: {
 		build: () => ({
 			title: 'Mentor applications',
@@ -90,10 +98,26 @@ const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<strin
 			title: 'Live projects',
 			empty: 'No projects listed yet.',
 			columns: ['Repository', 'Language', 'Difficulty', 'Mentors', 'Open issues'],
-			actions: [{ id: 'remove', label: 'Remove', tone: 'red', confirm: 'Remove this project from the site?' }],
-			items: projects().map((p) => ({ id: String(p.id), link: `https://github.com/${p.owner}/${p.repo}`, cells: [`${p.owner}/${p.repo}`, p.language, p.difficulty, p.mentors.join(', '), p.openIssues], detail: [{ label: 'Tagline', value: p.tagline }, { label: 'Stack', value: p.stack }].filter((d) => d.value) }))
+			actions: [{ id: 'edit', label: 'Edit', fields: PROJECT_FIELDS }, { id: 'remove', label: 'Remove', tone: 'red', confirm: 'Remove this project from the site?' }],
+			items: projects().map((p) => ({
+				id: String(p.id),
+				link: `https://github.com/${p.owner}/${p.repo}`,
+				cells: [`${p.owner}/${p.repo}`, p.language, p.difficulty, p.mentors.join(', '), p.openIssues],
+				detail: [{ label: 'Tagline', value: p.tagline }, { label: 'Stack', value: p.stack }, { label: 'Setup', value: p.setup }].filter((d) => d.value),
+				values: { tagline: p.tagline, language: p.language, stack: p.stack, difficulty: p.difficulty, setup: p.setup, mentors: p.mentors.join(', ') }
+			}))
 		}),
-		run: { remove: removeProject }
+		run: {
+			remove: removeProject,
+			edit: (id, f) => {
+				if (!['easy', 'medium', 'hard'].includes(f.difficulty)) return 'Difficulty must be easy, medium or hard.';
+				const mentors = (f.mentors ?? '').split(/[\s,]+/).map((l) => l.replace(/^@/, '')).filter(Boolean);
+				if (mentors.some((l) => !/^[\w-]{1,39}$/.test(l))) return 'Mentors: GitHub usernames separated by commas.';
+				run('UPDATE projects SET tagline = ?, language = ?, stack = ?, difficulty = ?, setup = ? WHERE id = ?', (f.tagline ?? '').slice(0, 200), (f.language ?? '').slice(0, 40), (f.stack ?? '').slice(0, 120), f.difficulty, (f.setup ?? '').slice(0, 4000), id);
+				run('DELETE FROM project_mentors WHERE projectId = ?', id);
+				for (const l of mentors) run('INSERT OR IGNORE INTO project_mentors (projectId, login) VALUES (?, ?)', id, l);
+			}
+		}
 	},
 	team: {
 		build: () => ({
@@ -189,12 +213,12 @@ export function manifest(): Manifest {
 
 export const table = (id: string) => tables[id]?.data() ?? null;
 
-export function queueAction(queue: string, action: string, id: number): Result {
+export function queueAction(queue: string, action: string, id: number, fields: Record<string, string> = {}): Result {
 	const fn = queues[queue]?.run[action];
 	if (!fn) return { ok: false, message: 'Unknown action.' };
 	if (!Number.isInteger(id) || id <= 0) return { ok: false, message: 'Missing id.' };
-	tx(() => fn(id));
-	return { ok: true };
+	const err = tx(() => fn(id, fields));
+	return typeof err === 'string' ? { ok: false, message: err } : { ok: true };
 }
 
 export const formAction = async (form: string, fields: Record<string, string>): Promise<Result> =>

@@ -18,7 +18,8 @@ export const fallback: RequestHandler = async ({ request, params, url }) => {
 	if (request.method !== 'POST') return notFound();
 	const input = JSON.parse(body || '{}') as { id?: unknown; fields?: Record<string, unknown> };
 	console.log(`[admin] ${actor} ${kind}/${id}/${action}`);
-	if (kind === 'queue') return json(queueAction(id, action, Number(input.id)));
-	if (kind === 'form') return json(await formAction(id, Object.fromEntries(Object.entries(input.fields ?? {}).map(([k, v]) => [k, String(v ?? '').trim()]))));
+	const fields = Object.fromEntries(Object.entries(input.fields ?? {}).map(([k, v]) => [k, String(v ?? '').trim()]));
+	if (kind === 'queue') return json(queueAction(id, action, Number(input.id), fields));
+	if (kind === 'form') return json(await formAction(id, fields));
 	return notFound();
 };
