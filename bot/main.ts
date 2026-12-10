@@ -207,9 +207,9 @@ const every = (ms: number, fn: () => Promise<unknown>) => {
 client.once(Events.ClientReady, async (c) => {
 	const g = await c.guilds.fetch(guildId);
 	await g.commands.set(commands.map((x) => x.toJSON()));
-	await sync(g);
+	const n = await sync(g);
 	await renderProjects(g);
-	console.log(`[bot] ready as ${c.user.tag} in ${g.name}`);
+	console.log(`[bot] ready as ${c.user.tag} in ${g.name}, sync made ${n} changes`);
 	every(60_000, () => feed(g));
 	every(120_000, () => reconcile(g));
 	every(300_000, () => pinned(g, 'leaderboard', 'leaderboard', { content: leaderboardText(), allowedMentions: { parse: [] } }));
