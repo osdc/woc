@@ -48,11 +48,12 @@ export const pulls = (where: string, ...p: (string | number)[]) =>
 export const leaderboard = (limit = 100) =>
 	all<LeaderRow>(
 		`SELECT u.login, coalesce(nullif(u.avatarUrl, ''), 'https://github.com/' || u.login || '.png') AS avatarUrl,
-		count(*) AS merged, sum(pr.points) AS points
-		FROM pull_requests pr JOIN projects p ON p.id = pr.projectId AND p.status = 'approved'
-		JOIN users u ON u.login = pr.author
-		WHERE pr.points > 0
-		GROUP BY u.id ORDER BY points DESC, merged DESC, min(pr.mergedAt) LIMIT ?`,
+		sum(s.merged) AS merged, sum(s.points) AS points
+		FROM (SELECT pr.author AS login, 1 AS merged, pr.points, pr.mergedAt AS at
+			FROM pull_requests pr JOIN projects p ON p.id = pr.projectId AND p.status = 'approved' WHERE pr.points > 0
+			UNION ALL SELECT login, 0, points, NULL FROM point_adjustments) s
+		JOIN users u ON u.login = s.login
+		GROUP BY u.id HAVING sum(s.points) > 0 ORDER BY points DESC, merged DESC, min(s.at) LIMIT ?`,
 		limit
 	).map((r) => ({ ...r }));
 

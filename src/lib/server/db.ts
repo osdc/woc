@@ -114,7 +114,15 @@ const migrations = [
 	);`,
 	'ALTER TABLE users ADD COLUMN canComment INTEGER NOT NULL DEFAULT 0;',
 	"ALTER TABLE projects ADD COLUMN areas TEXT NOT NULL DEFAULT '';",
-	'ALTER TABLE pull_requests ADD COLUMN linkedManual INTEGER NOT NULL DEFAULT 0;'
+	'ALTER TABLE pull_requests ADD COLUMN linkedManual INTEGER NOT NULL DEFAULT 0;',
+	`CREATE TABLE point_adjustments (
+		id INTEGER PRIMARY KEY,
+		login TEXT NOT NULL,
+		points INTEGER NOT NULL,
+		reason TEXT NOT NULL,
+		actor TEXT NOT NULL,
+		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+	);`
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { SIG_WINDOW_MS, signPayload, type Cell, type Detail, type Form, type Manifest, type Queue, type Result, type Stat, type TableData } from '../admin-contract.ts';
 import type { FormSchema, Project } from '../types.ts';
-import { all, db, get, run, tx } from './db.ts';
+import { type FormDef, type QueueDef, sqlTable, toolForms, toolQueues, toolStats, toolTables } from './admin-tools.ts';
+import { all, get, run, tx } from './db.ts';
 import { env } from './env.ts';
 import { linkMentorToProjects, schemas } from './forms.ts';
 import { emailOf, send } from './mail.ts';
@@ -127,7 +128,7 @@ const unlabelled = () => new Map(all<{ projectId: number; n: number }>("SELECT p
 const gapsOf = (p: Project, u: Map<number, number>) =>
 	[!p.areas.length && 'no areas', !p.mentors.length && 'no mentors', u.get(p.id) && `${u.get(p.id)} unlabelled issues`].filter(Boolean) as string[];
 
-const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<string, (id: number, f: Record<string, string>, actor: string) => unknown> }> = {
+const queues: Record<string, QueueDef> = {
 	mentors: {
 		build: () => ({
 			title: 'Mentor applications',
@@ -288,7 +289,7 @@ const queues: Record<string, { build: () => Omit<Queue, 'id'>; run: Record<strin
 	}
 };
 
-const forms: Record<string, { form: Omit<Form, 'id'>; run: (f: Record<string, string>) => Result | Promise<Result> }> = {
+const forms: Record<string, FormDef> = {
 	addProject: {
 		form: {
 			title: 'Add a project',
@@ -311,14 +312,10 @@ const forms: Record<string, { form: Omit<Form, 'id'>; run: (f: Record<string, st
 			await syncAll();
 			return { ok: true, message: 'Synced all live projects.' };
 		}
-	}
+	},
+	...toolForms
 };
 
-const sqlTable = (sql: string): TableData => {
-	const s = db.prepare(sql);
-	const columns = s.columns().map((c) => c.name);
-	return { columns, rows: (s.all() as Record<string, Cell>[]).map((r) => columns.map((c) => r[c])) };
-};
 const formTable = (form: FormSchema['id']): TableData => {
 	const qs = schemas[form].questions;
 	const rows = all<{ login: string; createdAt: string; answers: string }>(
@@ -336,7 +333,8 @@ const tables: Record<string, { title: string; data: () => TableData }> = {
 	issues: { title: 'Open issues', data: () => sqlTable("SELECT p.owner || '/' || p.repo AS project, i.number, i.title, i.difficulty, i.claimedBy, i.updatedAt FROM issues i JOIN projects p ON p.id = i.projectId WHERE i.state = 'open' ORDER BY p.owner, p.repo, i.number") },
 	claims: { title: 'Claims', data: () => sqlTable("SELECT p.owner || '/' || p.repo AS project, i.number AS issue, i.title, c.contributor, c.mentor, c.status, c.createdAt, c.decidedAt FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId ORDER BY c.id DESC") },
 	prs: { title: 'Pull requests', data: () => sqlTable("SELECT p.owner || '/' || p.repo AS project, pr.number, pr.title, pr.author, pr.state, pr.reviewState, pr.linkedIssue, pr.points, pr.mergedAt, pr.url FROM pull_requests pr JOIN projects p ON p.id = pr.projectId ORDER BY pr.updatedAt DESC") },
-	sync: { title: 'Sync state', data: () => sqlTable("SELECT s.key, p.owner || '/' || p.repo AS project, s.syncedAt, s.error FROM sync_state s LEFT JOIN projects p ON p.id = CAST(s.key AS INTEGER) ORDER BY s.error IS NULL, s.key") }
+	sync: { title: 'Sync state', data: () => sqlTable("SELECT s.key, p.owner || '/' || p.repo AS project, s.syncedAt, s.error FROM sync_state s LEFT JOIN projects p ON p.id = CAST(s.key AS INTEGER) ORDER BY s.error IS NULL, s.key") },
+	...toolTables
 };
 
 export function health(): Stat[] {
@@ -390,5 +388,5 @@ export async function queueAction(queue: string, action: string, id: number, fie
 	return { ok: true };
 }
 
-export const formAction = async (form: string, fields: Record<string, string>): Promise<Result> =>
-	forms[form] ? forms[form].run(fields) : { ok: false, message: 'Unknown form.' };
+export const formAction = async (form: string, fields: Record<string, string>, actor = ''): Promise<Result> =>
+	forms[form] ? forms[form].run(fields, actor) : { ok: false, message: 'Unknown form.' };
