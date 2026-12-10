@@ -16,5 +16,6 @@ export const env = {
 	tokenKey: e.TOKEN_KEY || e.GITHUB_CLIENT_SECRET || 'dev-only-key',
 	production: e.NODE_ENV === 'production',
 	adminSecret: e.ADMIN_API_SECRET ?? '',
+	discordLinkSecret: e.DISCORD_LINK_SECRET ?? '',
 	devLogin: e.NODE_ENV !== 'production' && !!e.DEV_LOGIN
 };
