@@ -1,0 +1,135 @@
+{
+	"id": "project",
+	"title": "Propose a project",
+	"intro": "Got a repo newcomers can ship to between 15 Dec and 1 Jan? Propose it. The core team reviews every one.",
+	"questions": [
+		{
+			"id": "repoUrl",
+			"type": "url",
+			"label": "Repo URL",
+			"help": "Public repos only.",
+			"required": true
+		},
+		{
+			"id": "tagline",
+			"type": "short",
+			"label": "One-line description",
+			"help": "Shown on the project card.",
+			"required": true,
+			"max": 90
+		},
+		{
+			"id": "pitch",
+			"type": "long",
+			"label": "Why work on it?",
+			"help": "What it does, who uses it, what contributors learn.",
+			"required": true,
+			"max": 2000
+		},
+		{
+			"id": "language",
+			"type": "choice",
+			"label": "Main language",
+			"required": true,
+			"options": [
+				"C",
+				"C++",
+				"C#",
+				"Python",
+				"JavaScript",
+				"TypeScript",
+				"Go",
+				"Rust",
+				"Java",
+				"Kotlin",
+				"Swift",
+				"Dart",
+				"PHP",
+				"Ruby",
+				"Elixir",
+				"Haskell",
+				"Zig",
+				"Lua",
+				"SQL",
+				"HTML/CSS",
+				"Shell"
+			],
+			"other": true
+		},
+		{
+			"id": "stack",
+			"type": "short",
+			"label": "Rest of the stack",
+			"help": "Comma separated.",
+			"required": true,
+			"max": 160
+		},
+		{
+			"id": "areas",
+			"type": "multi",
+			"label": "Areas",
+			"required": true,
+			"options": [
+				"Frontend",
+				"Backend",
+				"Mobile",
+				"Systems and compilers",
+				"CLI tools",
+				"Databases",
+				"DevOps and CI",
+				"WebAssembly",
+				"Machine learning",
+				"Security",
+				"Embedded",
+				"Game dev",
+				"Documentation",
+				"Design and UX"
+			],
+			"other": true
+		},
+		{
+			"id": "difficulty",
+			"type": "choice",
+			"label": "Difficulty",
+			"required": true,
+			"options": [
+				"easy",
+				"medium",
+				"hard"
+			]
+		},
+		{
+			"id": "setup",
+			"type": "long",
+			"label": "Local setup",
+			"help": "Exact commands.",
+			"required": true,
+			"max": 2000
+		},
+		{
+			"id": "starterIssues",
+			"type": "long",
+			"label": "Starter issues",
+			"help": "At least 3 links, one per line. Label them easy, medium or hard on GitHub.",
+			"required": true,
+			"max": 2000
+		},
+		{
+			"id": "mentors",
+			"type": "short",
+			"label": "Mentors",
+			"help": "GitHub usernames, comma separated. You are added automatically.",
+			"max": 200
+		},
+		{
+			"id": "license",
+			"type": "choice",
+			"label": "OSI-approved license?",
+			"required": true,
+			"options": [
+				"Yes",
+				"Will add before the season"
+			]
+		}
+	]
+}

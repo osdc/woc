@@ -1,0 +1,1 @@
+import{A as e,M as t,O as n,V as r,Z as i,m as a,nt as o,rt as s}from"./CVs2tmhh.js";import{s as c}from"./BWyfuR6G.js";var l=t(`<span class="lng"> </span>`);function u(t,u){s(u,!0);var d=l(),f=r(d,!0);i(e=>{a(d,`--c:${e??``}`),n(f,u.lang)},[()=>c(u.lang)]),e(t,d),o()}export{u as t};
