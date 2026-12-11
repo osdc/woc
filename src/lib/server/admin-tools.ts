@@ -1,7 +1,7 @@
 import type { Cell, Form, Queue, Result, Stat, TableData } from '../admin-contract.ts';
 import { all, db, get, run, tx } from './db.ts';
 import { reassignClaimAs } from './claims.ts';
-import { send } from './mail.ts';
+import { isEmail, send } from './mail.ts';
 import { leaderboard, rescoreAll } from './queries.ts';
 import { rulesNow, saveRules } from './settings.ts';
 import { sendReminders } from './reminders.ts';
@@ -106,7 +106,7 @@ export const toolForms: Record<string, FormDef> = {
 				`SELECT u.id, u.login, u.name, d.form, json_extract(d.answers, '$.email') AS email ${UNFINISHED}
 				AND NOT EXISTS (SELECT 1 FROM nudges n WHERE n.userId = d.userId AND n.form = d.form)`
 			)) {
-				if (!d.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) continue;
+				if (!d.email || !isEmail(d.email)) continue;
 				run('INSERT INTO nudges (userId, form) VALUES (?, ?)', d.id, d.form);
 				send(d.email, 'unfinishedApplication', { name: d.name?.split(' ')[0] || d.login, form: d.form });
 				sent++;

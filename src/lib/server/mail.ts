@@ -21,8 +21,8 @@ const transport = enabled
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-type Block = string | { button: [label: string, path: string] } | { list: string[] };
-interface Mail {
+export type Block = string | { button: [label: string, path: string] } | { list: string[] };
+export interface Mail {
 	subject: string;
 	title: string;
 	blocks: Block[];
@@ -168,9 +168,17 @@ export const emailOf = (userId: number) =>
 		userId
 	)?.email ?? null;
 
+export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+export const mailEnabled = !!transport;
+
+export const deliver = (to: string, m: Mail): Promise<boolean> =>
+	transport
+		? transport.sendMail({ from, to, replyTo: 'info@osdc.dev', ...render(m) }).then(
+				() => true,
+				(err) => (console.error(`[mail] ${m.subject} to ${to}: ${(err as Error).message}`), false)
+			)
+		: (console.log(`[mail] disabled, would send "${m.subject}" to ${to}`), Promise.resolve(true));
+
 export function send<T extends TemplateName>(to: string | null, name: T, vars: Parameters<(typeof templates)[T]>[0]) {
-	if (!to) return;
-	const m = render(templates[name](vars as never));
-	if (!transport) return console.log(`[mail] disabled, would send ${name} to ${to}`);
-	transport.sendMail({ from, to, replyTo: 'info@osdc.dev', ...m }).catch((err) => console.error(`[mail] ${name} to ${to}: ${(err as Error).message}`));
+	if (to) void deliver(to, templates[name](vars as never));
 }
