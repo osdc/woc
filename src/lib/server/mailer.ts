@@ -48,7 +48,7 @@ const already = (subject: string, email: string) =>
 	!!get("SELECT 1 FROM mail_recipients r JOIN mail_log l ON l.id = r.logId WHERE l.subject = ? AND r.email = ? AND r.status != 'failed'", subject, email);
 const previewed = new Map<string, string>();
 const fail = (message: string): Result => ({ ok: false, message });
-const counts = (id: number) => get<{ sent: number; failed: number; recipients: number }>('SELECT sent, failed, recipients FROM mail_log WHERE id = ?', id)!;
+const counts = (id: number) => get<{ sent: number; failed: number; recipients: number; archived: number }>('SELECT sent, failed, recipients, archived FROM mail_log WHERE id = ?', id)!;
 
 async function mail(f: Record<string, string>, actor: string): Promise<Result> {
 	if (!f.subject || !f.body?.trim()) return fail('Give a subject and a body.');
@@ -86,16 +86,17 @@ async function mail(f: Record<string, string>, actor: string): Promise<Result> {
 	});
 	const done = Promise.all(
 		fresh.map(async (e) => {
-			const status = (await deliver(e, m)) ? 'sent' : 'failed';
+			const r = await deliver(e, m);
+			const status = r.sent ? 'sent' : 'failed';
 			run('UPDATE mail_recipients SET status = ? WHERE logId = ? AND email = ?', status, id, e);
-			run(`UPDATE mail_log SET ${status} = ${status} + 1 WHERE id = ?`, id);
+			run(`UPDATE mail_log SET ${status} = ${status} + 1, archived = archived + ? WHERE id = ?`, r.archived ? 1 : 0, id);
 		})
 	);
 	const finished = await Promise.race([done.then(() => true), new Promise<boolean>((r) => setTimeout(r, 20000, false).unref())]);
 	const c = counts(id);
 	return {
 		ok: true,
-		message: `Sent ${c.sent}, failed ${c.failed} of ${c.recipients}${skipped ? `, skipped ${skipped} who already got it` : ''}.${finished ? '' : ' Still sending: watch the Mail log table.'}${off}`
+		message: `Sent ${c.sent}, failed ${c.failed} of ${c.recipients}${skipped ? `, skipped ${skipped} who already got it` : ''}.${mailEnabled ? ` Saved ${c.archived} to Sent.` : ''}${finished ? '' : ' Still sending: watch the Mail log table.'}${off}`
 	};
 }
 
@@ -118,6 +119,6 @@ export const mailForm: FormDef = {
 	run: mail
 };
 
-export const MAIL_LOG = `SELECT l.createdAt, l.actor, l.audience, l.subject, l.recipients, l.sent, l.failed, l.skipped,
+export const MAIL_LOG = `SELECT l.createdAt, l.actor, l.audience, l.subject, l.recipients, l.sent, l.failed, l.skipped, l.archived,
 	(SELECT group_concat(email, ', ') FROM mail_recipients r WHERE r.logId = l.id AND r.status = 'failed') AS failedTo
 	FROM mail_log l ORDER BY l.id DESC`;

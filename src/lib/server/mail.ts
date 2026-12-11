@@ -1,4 +1,6 @@
-import nodemailer from 'nodemailer';
+import { ImapFlow } from 'imapflow';
+import nodemailer, { type Transporter } from 'nodemailer';
+import MailComposer from 'nodemailer/lib/mail-composer';
 import { season } from '../season.ts';
 import { get } from './db.ts';
 import { env } from './env.ts';
@@ -6,17 +8,22 @@ import { rulesNow } from './settings.ts';
 
 const e = process.env;
 const enabled = e.MAIL_ENABLED === '1' && !!e.SMTP_PASSWORD;
-const from = e.SMTP_FROM ?? `OSDC Winter of Code <${e.SMTP_USER ?? 'info@osdc.dev'}>`;
-const transport = enabled
-	? nodemailer.createTransport({
-			host: e.SMTP_HOST ?? 'smtp.purelymail.com',
-			port: Number(e.SMTP_PORT ?? 465),
-			secure: Number(e.SMTP_PORT ?? 465) === 465,
-			auth: { user: e.SMTP_USER ?? 'info@osdc.dev', pass: e.SMTP_PASSWORD },
-			pool: true,
-			maxConnections: 2
-		})
-	: null;
+const user = e.SMTP_USER ?? 'info@osdc.dev';
+const from = e.SMTP_FROM ?? `OSDC Winter of Code <${user}>`;
+type Imap = Pick<ImapFlow, 'connect' | 'list' | 'append' | 'logout' | 'close'>;
+export const io: { transport: Pick<Transporter, 'sendMail'> | null; imap: () => Imap } = {
+	transport: enabled
+		? nodemailer.createTransport({
+				host: e.SMTP_HOST ?? 'smtp.purelymail.com',
+				port: Number(e.SMTP_PORT ?? 465),
+				secure: Number(e.SMTP_PORT ?? 465) === 465,
+				auth: { user, pass: e.SMTP_PASSWORD },
+				pool: true,
+				maxConnections: 2
+			})
+		: null,
+	imap: () => new ImapFlow({ host: e.IMAP_HOST ?? 'imap.purelymail.com', port: 993, secure: true, auth: { user, pass: e.SMTP_PASSWORD ?? '' }, logger: false })
+};
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -169,15 +176,56 @@ export const emailOf = (userId: number) =>
 	)?.email ?? null;
 
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-export const mailEnabled = !!transport;
+export const mailEnabled = !!io.transport;
 
-export const deliver = (to: string, m: Mail): Promise<boolean> =>
-	transport
-		? transport.sendMail({ from, to, replyTo: 'info@osdc.dev', ...render(m) }).then(
-				() => true,
-				(err) => (console.error(`[mail] ${m.subject} to ${to}: ${(err as Error).message}`), false)
-			)
-		: (console.log(`[mail] disabled, would send "${m.subject}" to ${to}`), Promise.resolve(true));
+let session: Promise<{ c: Imap; box: string }> | null = null;
+let chain: Promise<unknown> = Promise.resolve();
+let queued = 0;
+let idle: ReturnType<typeof setTimeout> | undefined;
+const drop = (how: 'logout' | 'close') => {
+	const s = session;
+	session = null;
+	void s?.then((x) => x.c[how]()).catch(() => {});
+};
+const openSent = async () => {
+	const c = io.imap();
+	await c.connect();
+	return { c, box: e.IMAP_SENT ?? (await c.list()).find((b) => b.specialUse === '\\Sent')?.path ?? 'Sent' };
+};
+
+const archive = (raw: Buffer): Promise<boolean> => {
+	queued++;
+	clearTimeout(idle);
+	const p = chain.then(async () => {
+		try {
+			const s = await (session ??= openSent());
+			await s.c.append(s.box, raw, ['\\Seen']);
+			return true;
+		} catch (err) {
+			console.error(`[mail] could not save to Sent: ${(err as Error).message}`);
+			drop('close');
+			return false;
+		} finally {
+			if (--queued === 0) idle = setTimeout(() => queued || drop('logout'), 5000).unref();
+		}
+	});
+	chain = p;
+	return p;
+};
+
+export type Delivery = { sent: boolean; archived: boolean };
+export async function deliver(to: string, m: Mail): Promise<Delivery> {
+	if (!io.transport) return console.log(`[mail] disabled, would send "${m.subject}" to ${to}`), { sent: true, archived: false };
+	let raw: Buffer;
+	try {
+		raw = await new MailComposer({ from, to, replyTo: 'info@osdc.dev', ...render(m) }).compile().build();
+		await io.transport.sendMail({ raw, envelope: { from: user, to } });
+	} catch (err) {
+		console.error(`[mail] ${m.subject} to ${to}: ${(err as Error).message}`);
+		return { sent: false, archived: false };
+	}
+	return { sent: true, archived: await archive(raw) };
+}
 
 export function send<T extends TemplateName>(to: string | null, name: T, vars: Parameters<(typeof templates)[T]>[0]) {
 	if (to) void deliver(to, templates[name](vars as never));
