@@ -133,7 +133,25 @@ const migrations = [
 	'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);',
 	`ALTER TABLE users ADD COLUMN discordId TEXT;
 	CREATE UNIQUE INDEX users_discord ON users (discordId);
-	CREATE TABLE discord_objects (kind TEXT NOT NULL, key TEXT NOT NULL, discordId TEXT NOT NULL, PRIMARY KEY (kind, key));`
+	CREATE TABLE discord_objects (kind TEXT NOT NULL, key TEXT NOT NULL, discordId TEXT NOT NULL, PRIMARY KEY (kind, key));`,
+	`CREATE TABLE mail_log (
+		id INTEGER PRIMARY KEY,
+		actor TEXT NOT NULL,
+		audience TEXT NOT NULL,
+		subject TEXT NOT NULL,
+		recipients INTEGER NOT NULL,
+		sent INTEGER NOT NULL DEFAULT 0,
+		failed INTEGER NOT NULL DEFAULT 0,
+		skipped INTEGER NOT NULL DEFAULT 0,
+		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ'))
+	);
+	CREATE TABLE mail_recipients (
+		logId INTEGER NOT NULL REFERENCES mail_log(id) ON DELETE CASCADE,
+		email TEXT NOT NULL COLLATE NOCASE,
+		status TEXT NOT NULL DEFAULT 'sending',
+		PRIMARY KEY (logId, email)
+	);
+	CREATE INDEX mail_recipients_email ON mail_recipients (email);`
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

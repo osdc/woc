@@ -2,6 +2,7 @@ import type { Cell, Form, Queue, Result, Stat, TableData } from '../admin-contra
 import { all, db, get, run, tx } from './db.ts';
 import { reassignClaimAs } from './claims.ts';
 import { isEmail, send } from './mail.ts';
+import { MAIL_LOG, mailForm } from './mailer.ts';
 import { leaderboard, rescoreAll } from './queries.ts';
 import { rulesNow, saveRules } from './settings.ts';
 import { sendReminders } from './reminders.ts';
@@ -121,6 +122,7 @@ export const toolForms: Record<string, FormDef> = {
 			return { ok: true, message: `Mailed ${r.mentors} mentors and ${r.contributors} idle contributors. They also go out every Monday at 10:00 IST.` };
 		}
 	},
+	mail: mailForm,
 	block: {
 		form: {
 			title: 'Block user',
@@ -181,5 +183,6 @@ export const toolTables: Record<string, TableDef> = {
 			FROM users u WHERE u.blocked = 0 AND (u.mentorStatus = 'approved' OR u.login IN (SELECT m.login FROM project_mentors m JOIN projects p ON p.id = m.projectId AND p.status = 'approved'))
 			ORDER BY prsMerged DESC, claimsApproved DESC, u.login`)
 	},
+	mailLog: { title: 'Mail log', data: () => sqlTable(MAIL_LOG) },
 	adjustments: { title: 'Point adjustments', data: () => sqlTable('SELECT login, points, reason, actor, createdAt FROM point_adjustments ORDER BY id DESC') }
 };
