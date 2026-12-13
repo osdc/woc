@@ -77,7 +77,7 @@
 
 	function key(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
-		if (e.key !== 'Enter' || e.shiftKey || e.isComposing || t.closest('button,a,summary,header') || step === n || data.submitted) return;
+		if (e.key !== 'Enter' || e.shiftKey || e.isComposing || t.closest('button,a,summary,header') || step === n || data.submitted || form?.success) return;
 		e.preventDefault();
 		next();
 	}
@@ -94,14 +94,14 @@
 <div class="wrap app fit" style="max-width:960px">
 	<div><p class="eb">Application</p><h1 style="margin:0 0 6px;font-size:clamp(26px,3vw,36px)">{data.schema.title}</h1><p class="sub">{data.schema.intro}</p></div>
 
-	{#if data.submitted}
+	{#if data.submitted || form?.success}
 		<Window title="{data.schema.title} - done">
 			<div class="done">
 				<span class="as-n" aria-hidden="true">&#10003;</span>
 				<div class="col" style="gap:12px">
 					<h2 style="font-size:20px">Thank you, your answers are in.</h2>
 					<p class="fg2">The OSDC core team reads every submission. You will hear back on GitHub and by email. Meanwhile you can browse projects and pick issues.</p>
-					<div class="row"><Button variant="def" href="/projects">Browse projects</Button><Button href="/dashboard">Open dashboard</Button></div>
+					<div class="row">{#if data.schema.id === 'project'}<Button variant="def" href="/apply/project" data-sveltekit-reload>Propose another project</Button>{/if}<Button variant={data.schema.id === 'project' ? '' : 'def'} href="/projects">Browse projects</Button><Button href="/dashboard">Open dashboard</Button></div>
 				</div>
 			</div>
 		</Window>

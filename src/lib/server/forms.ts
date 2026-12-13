@@ -57,7 +57,7 @@ export function submitForm(user: User, form: FormSchema['id'], posted: Record<st
 	if (form === 'project' && !errors.repoUrl) {
 		const m = REPO_RE.exec(String(answers.repoUrl));
 		if (!m) errors.repoUrl = 'Use a github.com/owner/repo link.';
-		else if (get('SELECT 1 FROM projects WHERE owner = ? AND repo = ?', m[1], m[2])) errors.repoUrl = 'This repository is already listed or proposed.';
+		else if (get("SELECT 1 FROM projects WHERE owner = ? AND repo = ? AND status != 'rejected'", m[1], m[2])) errors.repoUrl = 'This repository is already listed or proposed.';
 	}
 	if (Object.keys(errors).length) return { errors };
 	tx(() => {
@@ -66,9 +66,12 @@ export function submitForm(user: User, form: FormSchema['id'], posted: Record<st
 		if (form === 'mentor' && user.mentorStatus !== 'approved') run("UPDATE users SET mentorStatus = 'pending' WHERE id = ?", user.id);
 		if (form === 'project') {
 			const [, owner, repo] = REPO_RE.exec(String(answers.repoUrl))!;
-			const id = run(
+			const id = get<{ id: number }>(
 				`INSERT INTO projects (owner, repo, tagline, description, language, stack, areas, source, difficulty, setup, status, proposedBy)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'proposed', ?)`,
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'proposed', ?)
+				ON CONFLICT (owner, repo) DO UPDATE SET tagline = excluded.tagline, description = excluded.description, language = excluded.language,
+				stack = excluded.stack, areas = excluded.areas, difficulty = excluded.difficulty, setup = excluded.setup, status = 'proposed', proposedBy = excluded.proposedBy
+				RETURNING id`,
 				owner,
 				repo,
 				String(answers.tagline),
@@ -80,7 +83,7 @@ export function submitForm(user: User, form: FormSchema['id'], posted: Record<st
 				String(answers.difficulty),
 				String(answers.setup),
 				user.id
-			).lastInsertRowid;
+			)!.id;
 			for (const login of new Set([user.login, ...logins(answers.mentors)]))
 				run('INSERT OR IGNORE INTO project_mentors (projectId, login) VALUES (?, ?)', id, login);
 			run('DELETE FROM form_drafts WHERE userId = ? AND form = ?', user.id, form);
