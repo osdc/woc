@@ -110,7 +110,7 @@
 			"id": "starterIssues",
 			"type": "long",
 			"label": "Starter issues",
-			"help": "At least 3 links, one per line. Label them easy, medium or hard on GitHub.",
+			"help": "At least 3 GitHub issue links, one per line. Difficulty is read from GitHub labels when available.",
 			"required": true,
 			"max": 2000
 		},

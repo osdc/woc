@@ -63,7 +63,7 @@
 							<tr>
 								<td class="mono fg3">#{i.number}</td>
 								<td><a href={i.url}>{i.title}</a></td>
-								<td>{#if i.difficulty}<Badge difficulty={i.difficulty} points />{:else}<span class="fg3">Unlabelled</span>{/if}</td>
+								<td>{#if i.difficulty}<Badge difficulty={i.difficulty} points />{:else}<span class="sr">No difficulty label</span>{/if}</td>
 								<td><Badge {tone}>{text}</Badge></td>
 								<td class="num">
 									{#if !page.data.user}

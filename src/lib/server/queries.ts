@@ -27,7 +27,10 @@ const ISSUE_SQL = `SELECT id, projectId, number, title, body, url, state, diffic
 const toIssue = (r: Issue & { labels: string }): Issue => ({ ...r, labels: JSON.parse(r.labels) });
 
 export const issues = (where: string, ...p: (string | number)[]) =>
-	all<Issue & { labels: string }>(`${ISSUE_SQL} WHERE ${where} ORDER BY state = 'open' DESC, updatedAt DESC`, ...p).map(toIssue);
+	all<Issue & { labels: string }>(
+		`${ISSUE_SQL} WHERE ${where} ORDER BY curated DESC, CASE WHEN curated = 1 THEN id END ASC, state = 'open' DESC, updatedAt DESC`,
+		...p
+	).map(toIssue);
 
 export const issueById = (id: number) => issues('id = ?', id)[0] ?? null;
 

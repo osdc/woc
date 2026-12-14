@@ -46,9 +46,16 @@ export function saveDraft(userId: number, form: FormSchema['id'], questionId: st
 }
 
 const REPO_RE = /github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#]|$)/i;
+const ISSUE_RE = /https?:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/issues\/(\d+)(?:[/?#][^\s]*)?/gi;
 const SLUG_RE = /\b([\w.-]+)\/([\w.-]+)\b/g;
 const list = (v: unknown) => (Array.isArray(v) ? v : []).map((a) => String(a).replace(/,/g, ' ').trim()).filter(Boolean);
 const logins = (s: unknown) => String(s ?? '').split(/[\s,]+/).map((l) => l.replace(/^@/, '')).filter((l) => /^[\w-]{1,39}$/.test(l));
+const starterIssueNumbers = (value: unknown, owner: string, repo: string) =>
+	[...String(value ?? '').matchAll(ISSUE_RE)]
+		.filter(([, issueOwner, issueRepo]) => issueOwner.toLowerCase() === owner.toLowerCase() && issueRepo.toLowerCase() === repo.toLowerCase())
+		.map(([, , , number]) => Number(number))
+		.filter((number) => Number.isSafeInteger(number) && number > 0)
+		.filter((number, i, numbers) => numbers.indexOf(number) === i);
 
 export function submitForm(user: User, form: FormSchema['id'], posted: Record<string, unknown> = {}): { errors: Record<string, string> } | { ok: true } {
 	const ids = new Set(schemas[form].questions.map((q) => q.id));
@@ -86,6 +93,20 @@ export function submitForm(user: User, form: FormSchema['id'], posted: Record<st
 			)!.id;
 			for (const login of new Set([user.login, ...logins(answers.mentors)]))
 				run('INSERT OR IGNORE INTO project_mentors (projectId, login) VALUES (?, ?)', id, login);
+			const now = new Date().toISOString();
+			for (const number of starterIssueNumbers(answers.starterIssues, owner, repo))
+				run(
+					`INSERT INTO issues (projectId, number, title, url, state, difficulty, labels, author, createdAt, updatedAt, curated)
+					VALUES (?, ?, ?, ?, 'open', NULL, '[]', ?, ?, ?, 1)
+					ON CONFLICT (projectId, number) DO UPDATE SET curated = 1`,
+					id,
+					number,
+					`Issue #${number}`,
+					`https://github.com/${owner}/${repo}/issues/${number}`,
+					user.login,
+					now,
+					now
+				);
 			run('DELETE FROM form_drafts WHERE userId = ? AND form = ?', user.id, form);
 		}
 	});

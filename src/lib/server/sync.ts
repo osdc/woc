@@ -49,8 +49,8 @@ async function fetchPages<T>(key: string, url: string, stop?: (item: T) => boole
 	return items;
 }
 
-const latest = (table: string, projectId: number) =>
-	get<{ t: string | null }>(`SELECT max(updatedAt) AS t FROM ${table} WHERE projectId = ?`, projectId)!.t;
+const latest = (table: string, projectId: number, extra = '') =>
+	get<{ t: string | null }>(`SELECT max(updatedAt) AS t FROM ${table} WHERE projectId = ? ${extra}`, projectId)!.t;
 
 async function syncRepo(p: Proj) {
 	const base = `/repos/${p.owner}/${p.repo}`;
@@ -66,10 +66,14 @@ async function syncRepo(p: Proj) {
 			p.id
 		);
 
-	const since = latest('issues', p.id);
+	// Curated starter issues are placeholders until GitHub returns their details.
+	// They must not make the first sync start after "now", or other existing
+	// open issues in the repository would be skipped.
+	const since = latest('issues', p.id, 'AND curated = 0');
+	const hasCurated = !!get('SELECT 1 FROM issues WHERE projectId = ? AND curated = 1', p.id);
 	const issues = await fetchPages<GhIssue>(
 		`${p.id}:issues`,
-		`${base}/issues?per_page=100&sort=updated&direction=asc&${since ? `state=all&since=${since}` : 'state=open'}`
+		`${base}/issues?per_page=100&sort=updated&direction=asc&${since ? `state=all&since=${since}` : `state=${hasCurated ? 'all' : 'open'}`}`
 	);
 	if (issues)
 		tx(() => {
