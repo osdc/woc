@@ -23,11 +23,15 @@ export const projects = (where = "p.status = 'approved'", ...p: (string | number
 export const projectBySlug = (owner: string, repo: string) =>
 	projects("p.owner = ? AND p.repo = ? AND p.status = 'approved'", owner, repo)[0] ?? null;
 
-const ISSUE_SQL = `SELECT id, projectId, number, title, body, url, state, difficulty, labels, author, claimedBy, updatedAt FROM issues`;
-const toIssue = (r: Issue & { labels: string }): Issue => ({ ...r, labels: JSON.parse(r.labels) });
+const ISSUE_SQL = `SELECT id, projectId, number, title, body, url, state, difficulty, labels, author, claimedBy, githubAssignees, updatedAt FROM issues`;
+const toIssue = (r: Issue & { labels: string; githubAssignees: string }): Issue => ({
+	...r,
+	labels: JSON.parse(r.labels),
+	githubAssignees: JSON.parse(r.githubAssignees)
+});
 
 export const issues = (where: string, ...p: (string | number)[]) =>
-	all<Issue & { labels: string }>(
+	all<Issue & { labels: string; githubAssignees: string }>(
 		`${ISSUE_SQL} WHERE ${where} ORDER BY curated DESC, CASE WHEN curated = 1 THEN id END ASC, state = 'open' DESC, updatedAt DESC`,
 		...p
 	).map(toIssue);
@@ -106,7 +110,7 @@ export function inbox(projectIds: number[]): InboxItem[] {
 		UNION ALL
 		SELECT 'new_issue', i.id, ${slug}, i.title, i.author, i.createdAt > ?, i.createdAt, i.url
 			FROM issues i JOIN projects p ON p.id = i.projectId
-			WHERE i.state = 'open' AND i.claimedBy IS NULL AND i.createdAt > ? AND p.id IN (${ids})
+			WHERE i.state = 'open' AND i.claimedBy IS NULL AND i.githubAssignees = '[]' AND i.createdAt > ? AND p.id IN (${ids})
 		UNION ALL
 		SELECT 'pr_review', pr.id, ${slug}, pr.title, pr.author, pr.reviewState = 'none', pr.updatedAt, pr.url
 			FROM pull_requests pr JOIN projects p ON p.id = pr.projectId

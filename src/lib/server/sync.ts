@@ -13,6 +13,7 @@ interface GhIssue {
 	html_url: string;
 	state: 'open' | 'closed';
 	labels: { name: string }[];
+	assignees?: { login: string }[];
 	user: { login: string };
 	created_at: string;
 	updated_at: string;
@@ -81,10 +82,11 @@ async function syncRepo(p: Proj) {
 			for (const i of issues.filter((i) => !i.pull_request)) {
 				const labels = i.labels.map((l) => l.name);
 				run(
-					`INSERT INTO issues (projectId, number, title, body, url, state, difficulty, labels, author, createdAt, updatedAt)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					`INSERT INTO issues (projectId, number, title, body, url, state, difficulty, labels, author, createdAt, updatedAt, githubAssignees)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 					ON CONFLICT (projectId, number) DO UPDATE SET title = excluded.title, body = excluded.body, state = excluded.state,
-					difficulty = excluded.difficulty, labels = excluded.labels, updatedAt = excluded.updatedAt`,
+					difficulty = excluded.difficulty, labels = excluded.labels, updatedAt = excluded.updatedAt,
+					githubAssignees = excluded.githubAssignees`,
 					p.id,
 					i.number,
 					i.title,
@@ -95,7 +97,8 @@ async function syncRepo(p: Proj) {
 					JSON.stringify(labels),
 					i.user.login,
 					i.created_at,
-					i.updated_at
+					i.updated_at,
+					JSON.stringify((i.assignees ?? []).map((a) => a.login))
 				);
 			}
 		});

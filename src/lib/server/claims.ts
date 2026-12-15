@@ -27,8 +27,8 @@ interface ClaimCtx {
 const hasApplied = (userId: number) => !!get("SELECT 1 FROM form_submissions WHERE userId = ? AND form = 'contributor'", userId);
 
 export function claimIssue(user: User, issueId: number): Result {
-	const issue = get<{ state: string; claimedBy: string | null; projectId: number }>(
-		`SELECT i.state, i.claimedBy, i.projectId FROM issues i JOIN projects p ON p.id = i.projectId
+	const issue = get<{ state: string; claimedBy: string | null; githubAssignees: string; projectId: number }>(
+		`SELECT i.state, i.claimedBy, i.githubAssignees, i.projectId FROM issues i JOIN projects p ON p.id = i.projectId
 		WHERE i.id = ? AND p.status = 'approved'`,
 		issueId
 	);
@@ -39,6 +39,7 @@ export function claimIssue(user: User, issueId: number): Result {
 			applied: hasApplied(user.id),
 			issueOpen: issue.state === 'open',
 			claimedBy: issue.claimedBy,
+			githubAssignees: JSON.parse(issue.githubAssignees),
 			alreadyClaimed: !!get(
 				"SELECT 1 FROM claims WHERE issueId = ? AND contributor = ? AND status IN ('pending', 'approved')",
 				issueId,

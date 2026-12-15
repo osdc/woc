@@ -42,6 +42,7 @@ export interface Issue {
 	labels: string[];
 	author: string;
 	claimedBy: string | null;
+	githubAssignees: string[];
 	updatedAt: string;
 }
 

@@ -30,7 +30,7 @@ export function profileOf(userId: number): Profile | null {
 }
 
 const openFor = (projectId: number, target: Difficulty) =>
-	issues("projectId = ? AND state = 'open' AND claimedBy IS NULL AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.issueId = issues.id AND c.status = 'pending')", projectId)
+	issues("projectId = ? AND state = 'open' AND claimedBy IS NULL AND githubAssignees = '[]' AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.issueId = issues.id AND c.status = 'pending')", projectId)
 		.filter((i) => (i.difficulty ?? 'easy') === target);
 
 export function score(p: Project, me: Profile, target: Difficulty, level: Difficulty, open: number, anyOpen: boolean): Match {

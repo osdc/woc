@@ -25,9 +25,11 @@
 		if (c?.status === 'approved') return ['ok', 'Assigned to you'];
 		if (i.state === 'closed') return ['mute', 'Closed'];
 		if (i.claimedBy) return ['mute', `Claimed · ${i.claimedBy}`];
+		if (i.githubAssignees.length) return ['mute', `Already assigned on GitHub · ${i.githubAssignees.map((login) => `@${login}`).join(', ')}`];
 		return ['mute', 'Open'];
 	};
-	const claimable = (i: Issue) => i.state === 'open' && !i.claimedBy && !['pending', 'approved'].includes(mine.get(i.id)?.status ?? '');
+	const claimable = (i: Issue) =>
+		i.state === 'open' && !i.claimedBy && !i.githubAssignees.length && !['pending', 'approved'].includes(mine.get(i.id)?.status ?? '');
 </script>
 
 <svelte:head><title>{p.owner}/{p.repo} - OSDC Winter of Code</title></svelte:head>

@@ -165,7 +165,8 @@ const migrations = [
 		decidedAt TEXT
 	);
 	CREATE INDEX mentor_requests_project ON mentor_requests (projectId, status);`,
-	'ALTER TABLE claims ADD COLUMN warnedAt TEXT;'
+	'ALTER TABLE claims ADD COLUMN warnedAt TEXT;',
+	`ALTER TABLE issues ADD COLUMN githubAssignees TEXT NOT NULL DEFAULT '[]';`
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

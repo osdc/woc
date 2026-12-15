@@ -63,6 +63,7 @@ export function claimBlocker(c: {
 	applied: boolean;
 	issueOpen: boolean;
 	claimedBy: string | null;
+	githubAssignees?: string[];
 	alreadyClaimed: boolean;
 	activeClaims: number;
 	max?: number;
@@ -71,6 +72,7 @@ export function claimBlocker(c: {
 	if (!c.applied) return 'Submit the contributor application before claiming issues.';
 	if (!c.issueOpen) return 'This issue is closed.';
 	if (c.claimedBy) return `This issue is already assigned to @${c.claimedBy}.`;
+	if (c.githubAssignees?.length) return `This issue is already assigned on GitHub to ${c.githubAssignees.map((login) => `@${login}`).join(', ')}.`;
 	if (c.alreadyClaimed) return 'You already have a claim on this issue.';
 	const max = c.max ?? MAX_ACTIVE_CLAIMS;
 	if (c.activeClaims >= max) return `You can hold at most ${max} active claims. Finish or release one first.`;

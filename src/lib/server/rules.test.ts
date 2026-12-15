@@ -68,6 +68,7 @@ test('claim blocker rules', () => {
 	assert.match(claimBlocker({ ...ok, activeClaims: 2 })!, /at most 2/);
 	assert.match(claimBlocker({ ...ok, applied: false })!, /contributor application/);
 	assert.match(claimBlocker({ ...ok, claimedBy: 'x' })!, /already assigned/);
+	assert.match(claimBlocker({ ...ok, githubAssignees: ['x'] })!, /already assigned on GitHub/);
 	assert.match(claimBlocker({ ...ok, issueOpen: false })!, /closed/);
 	assert.match(claimBlocker({ ...ok, blocked: true })!, /blocked/);
 	assert.equal(claimBlocker({ ...ok, activeClaims: 3, max: 4 }), null);
