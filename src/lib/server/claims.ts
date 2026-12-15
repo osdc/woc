@@ -2,7 +2,7 @@ import { emailOf, send } from './mail.ts';
 import type { User } from '../types.ts';
 import { commentTokenOf, isAdmin, userByLogin } from './auth.ts';
 import { get, run, tx } from './db.ts';
-import { comment } from './github.ts';
+import { assignIssue, comment } from './github.ts';
 import { activeClaimCount, mentorsProject } from './queries.ts';
 import { claimBlocker } from './rules.ts';
 import { rulesNow } from './settings.ts';
@@ -66,13 +66,14 @@ function loadForMentor(mentor: User, claimId: number): ClaimCtx | Result {
 	return c;
 }
 
-async function announce(token: string | null, c: ClaimCtx, text: string): Promise<Result | null> {
+async function announce(token: string | null, c: ClaimCtx, login: string, text: string): Promise<Result | null> {
 	if (!token) return null;
 	try {
+		await assignIssue(c.owner, c.repo, c.number, login, token);
 		await comment(c.owner, c.repo, c.number, text, token);
 		return null;
 	} catch (e) {
-		return fail(502, `Could not comment on GitHub: ${(e as Error).message}`);
+		return fail(502, `Could not update the GitHub issue: ${(e as Error).message}`);
 	}
 }
 
@@ -110,7 +111,7 @@ function assignTx(c: ClaimCtx, mentor: string, login: string, claimId: number | 
 async function approve(c: ClaimCtx, mentor: string, token: string | null): Promise<Result> {
 	if (c.status !== 'pending') return fail(400, 'This claim was already handled.');
 	if (c.state !== 'open') return fail(400, 'This issue is closed.');
-	const err = await announce(token, c, `Assigned to @${c.contributor} for OSDC Winter of Code.`);
+	const err = await announce(token, c, c.contributor, `Assigned to @${c.contributor} for OSDC Winter of Code.`);
 	if (err) return err;
 	assignTx(c, mentor, c.contributor, c.id);
 	const u = get<{ id: number; name: string | null }>('SELECT id, name FROM users WHERE login = ?', c.contributor);
@@ -152,7 +153,7 @@ async function reassign(c: ClaimCtx, mentor: string, token: string | null, login
 	if (target.login.toLowerCase() === c.claimedBy?.toLowerCase()) return fail(400, `Already assigned to @${target.login}.`);
 	const max = rulesNow().maxClaims;
 	if (activeClaimCount(target.login) >= max) return fail(400, `@${target.login} already holds ${max} active claims.`);
-	const err = await announce(token, c, `Reassigned to @${target.login} for OSDC Winter of Code.`);
+	const err = await announce(token, c, target.login, `Reassigned to @${target.login} for OSDC Winter of Code.`);
 	if (err) return err;
 	assignTx(c, mentor, target.login, null);
 	send(emailOf(target.id), 'claimApproved', { name: target.name?.split(' ')[0] || target.login, repo: `${c.owner}/${c.repo}`, number: c.number, mentor });

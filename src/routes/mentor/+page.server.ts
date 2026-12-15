@@ -13,9 +13,27 @@ export const load: PageServerLoad = (event) => {
 	const logins = all<{ login: string }>(
 		`SELECT DISTINCT c.contributor AS login FROM claims c JOIN issues i ON i.id = c.issueId WHERE i.projectId IN (${inList}) ORDER BY 1`
 	);
+	const approvedClaims = all<{
+		id: number;
+		project: string;
+		number: number;
+		title: string;
+		url: string;
+		contributor: string;
+		approvedAt: string;
+	}>(
+		`SELECT c.id, p.owner || '/' || p.repo AS project, i.number, i.title, i.url, c.contributor,
+			coalesce(c.decidedAt, c.createdAt) AS approvedAt
+		FROM claims c
+		JOIN issues i ON i.id = c.issueId
+		JOIN projects p ON p.id = i.projectId
+		WHERE c.status = 'approved' AND p.id IN (${inList})
+		ORDER BY c.decidedAt DESC, c.id DESC`
+	);
 	return {
 		canComment: canComment(user.id),
 		inbox: inbox(ids),
+		approvedClaims,
 		prs: pulls(`state = 'open' AND projectId IN (${inList})`),
 		contributors: logins.map(({ login }) => ({
 			login,

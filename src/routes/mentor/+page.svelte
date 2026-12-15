@@ -25,7 +25,7 @@
 
 <div class="wrap app">
 	<h1 class="sr">Mentor inbox</h1>
-	{#if !data.canComment}<Notice>When you approve a claim, Winter of Code can comment on the GitHub issue from your account. That needs access to your public repositories, which you give once.{#snippet action()}<Button variant="def" href="/login/github?grant=comment&amp;next=/mentor">Give comment access</Button>{/snippet}</Notice>{/if}
+	{#if !data.canComment}<Notice>When you approve a claim, Winter of Code assigns the contributor and comments on the GitHub issue from your account. That needs access to your public repositories, which you give once.{#snippet action()}<Button variant="def" href="/login/github?grant=comment&amp;next=/mentor">Give GitHub access</Button>{/snippet}</Notice>{/if}
 	{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else if form?.success}<Notice tone="ok">Done. The contributor sees the update on GitHub and in their dashboard.</Notice>{/if}
 	<div class="frame mail">
 		<nav class="side" aria-label="Folders">
@@ -74,6 +74,20 @@
 	</div>
 
 	<datalist id="people">{#each data.contributors ?? [] as c}<option value={c.login}></option>{/each}</datalist>
+
+	<Frame title="Approved claims" extra={String(data.approvedClaims?.length ?? 0)}>
+		<TreeView label="Approved claims" rows={data.approvedClaims ?? []} empty="No claims approved yet." cols={['Issue', 'Contributor', { label: 'Project', hide: true }, { label: 'Approved', hide: true }, { label: 'Open', sr: true }]}>
+			{#snippet row(c)}
+				<tr>
+					<td><a href={c.url}>#{c.number} {c.title}</a></td>
+					<td><span class="row"><Avatar login={c.contributor} />{c.contributor}</span></td>
+					<td class="mono hm">{c.project}</td>
+					<td class="fg3 hm">{ago(c.approvedAt)}</td>
+					<td class="num"><Button size="sm" href={c.url}>Open</Button></td>
+				</tr>
+			{/snippet}
+		</TreeView>
+	</Frame>
 
 	<Frame title="Your contributors" extra="{data.contributors?.length ?? 0} people">
 		<TreeView rs={false} label="Your contributors" rows={data.contributors ?? []} empty="No contributors on your projects yet." cols={['Contributor', { label: 'Points', num: true }, { label: 'Active claims', num: true }]}>

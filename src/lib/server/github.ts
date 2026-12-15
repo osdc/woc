@@ -37,3 +37,6 @@ export async function gh<T>(
 
 export const comment = (owner: string, repo: string, number: number, body: string, token: string) =>
 	gh(`/repos/${owner}/${repo}/issues/${number}/comments`, token, { method: 'POST', body: { body } });
+
+export const assignIssue = (owner: string, repo: string, number: number, login: string, token: string) =>
+	gh(`/repos/${owner}/${repo}/issues/${number}`, token, { method: 'PATCH', body: { assignees: [login] } });
