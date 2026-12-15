@@ -153,7 +153,8 @@ const migrations = [
 	);
 	CREATE INDEX mail_recipients_email ON mail_recipients (email);`,
 	'ALTER TABLE mail_log ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;',
-	'ALTER TABLE issues ADD COLUMN curated INTEGER NOT NULL DEFAULT 0;'
+	'ALTER TABLE issues ADD COLUMN curated INTEGER NOT NULL DEFAULT 0;',
+	'ALTER TABLE claims ADD COLUMN ghAssigned INTEGER NOT NULL DEFAULT 0; ALTER TABLE claims ADD COLUMN ghTriedAt TEXT;'
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

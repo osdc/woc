@@ -38,5 +38,12 @@ export async function gh<T>(
 export const comment = (owner: string, repo: string, number: number, body: string, token: string) =>
 	gh(`/repos/${owner}/${repo}/issues/${number}/comments`, token, { method: 'POST', body: { body } });
 
-export const assignIssue = (owner: string, repo: string, number: number, login: string, token: string) =>
-	gh(`/repos/${owner}/${repo}/issues/${number}`, token, { method: 'PATCH', body: { assignees: [login] } });
+type Assignees = { assignees: { login: string }[] };
+
+export const assignIssue = async (owner: string, repo: string, number: number, login: string, token: string) =>
+	!!(await gh<Assignees>(`/repos/${owner}/${repo}/issues/${number}/assignees`, token, { method: 'POST', body: { assignees: [login] } })).data?.assignees.some(
+		(a) => a.login.toLowerCase() === login.toLowerCase()
+	);
+
+export const unassignIssue = (owner: string, repo: string, number: number, login: string, token: string) =>
+	gh(`/repos/${owner}/${repo}/issues/${number}/assignees`, token, { method: 'DELETE', body: { assignees: [login] } });

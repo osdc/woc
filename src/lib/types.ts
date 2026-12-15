@@ -53,6 +53,7 @@ export interface Claim {
 	contributor: string;
 	mentor: string | null;
 	status: ClaimStatus;
+	ghAssigned: number;
 	createdAt: string;
 }
 

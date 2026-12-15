@@ -98,7 +98,7 @@ export const templates = {
 		subject: `You are assigned: ${v.repo}#${v.number}`,
 		title: `${v.repo}#${v.number} is yours`,
 		blocks: [
-			`Hi ${v.name}, @${v.mentor} approved your claim. Fork the repository, make your change, and open a pull request that says "Fixes #${v.number}".`,
+			`Hi ${v.name}, @${v.mentor} approved your claim. If you have not commented on the issue yet, leave a short comment there so GitHub lets the mentor assign you. Then fork the repository, make your change, and open a pull request that says "Fixes #${v.number}".`,
 			{ button: ['Open the issue', `https://github.com/${v.repo}/issues/${v.number}`] },
 			'If you cannot finish it, release the claim from your dashboard so someone else can pick it up.'
 		]

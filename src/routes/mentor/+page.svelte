@@ -80,11 +80,12 @@
 			<span>Backfill GitHub assignments for claims approved earlier.</span>
 			<form method="POST" action="?/syncAssignments" use:enhance><Button size="sm" variant="def">Sync GitHub assignments</Button></form>
 		</div>
-		<TreeView label="Approved claims" rows={data.approvedClaims ?? []} empty="No claims approved yet." cols={['Issue', 'Contributor', { label: 'Project', hide: true }, { label: 'Approved', hide: true }, { label: 'Open', sr: true }]}>
+		<TreeView label="Approved claims" rows={data.approvedClaims ?? []} empty="No claims approved yet." cols={['Issue', 'Contributor', 'GitHub', { label: 'Project', hide: true }, { label: 'Approved', hide: true }, { label: 'Open', sr: true }]}>
 			{#snippet row(c)}
 				<tr>
 					<td><a href={c.url}>#{c.number} {c.title}</a></td>
 					<td><span class="row"><Avatar login={c.contributor} />{c.contributor}</span></td>
+					<td>{#if c.ghAssigned}<Badge tone="ok">Assigned</Badge>{:else}<Badge tone="mid">Waiting for their comment</Badge>{/if}</td>
 					<td class="mono hm">{c.project}</td>
 					<td class="fg3 hm">{ago(c.approvedAt)}</td>
 					<td class="num"><Button size="sm" href={c.url}>Open</Button></td>

@@ -1,3 +1,4 @@
+import { retryAssignments } from './claims.ts';
 import { season } from '../season.ts';
 import { all, get, run, tx } from './db.ts';
 import { env } from './env.ts';
@@ -166,6 +167,7 @@ export function startSync() {
 	const tick = async () => {
 		try {
 			await syncAll();
+			await retryAssignments();
 		} catch (e) {
 			console.error('[sync]', e);
 		}

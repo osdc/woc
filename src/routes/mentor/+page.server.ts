@@ -20,9 +20,10 @@ export const load: PageServerLoad = (event) => {
 		title: string;
 		url: string;
 		contributor: string;
+		ghAssigned: number;
 		approvedAt: string;
 	}>(
-		`SELECT c.id, p.owner || '/' || p.repo AS project, i.number, i.title, i.url, c.contributor,
+		`SELECT c.id, p.owner || '/' || p.repo AS project, i.number, i.title, i.url, c.contributor, c.ghAssigned,
 			coalesce(c.decidedAt, c.createdAt) AS approvedAt
 		FROM claims c
 		JOIN issues i ON i.id = c.issueId

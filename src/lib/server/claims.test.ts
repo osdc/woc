@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.DATABASE_PATH = ':memory:';
+process.env.MAIL_ENABLED = '0';
+const { get, run } = await import('./db.ts');
+const { encrypt } = await import('./auth.ts');
+const { approveClaimAs, retryAssignments } = await import('./claims.ts');
+
+run("INSERT INTO users (id, githubId, login, accessToken, canComment) VALUES (1, 1, 'mentor', ?, 1), (2, 2, 'kid', NULL, 0)", encrypt('tok'));
+run("INSERT INTO projects (id, owner, repo, status) VALUES (1, 'o', 'r', 'approved')");
+run("INSERT INTO project_mentors (projectId, login) VALUES (1, 'mentor')");
+run("INSERT INTO issues (id, projectId, number, title, url, state, author, createdAt, updatedAt) VALUES (1, 1, 7, 't', 'u', 'open', 'o', '2026-12-01', '2026-12-01')");
+run("INSERT INTO claims (id, issueId, contributor) VALUES (1, 1, 'kid')");
+
+const calls: string[] = [];
+let assignable = false;
+globalThis.fetch = (async (url: string, init: RequestInit) => {
+	calls.push(`${init.method} ${url}`);
+	if (String(url).endsWith('/assignees')) return Response.json({ assignees: assignable ? [{ login: 'kid' }] : [] });
+	return Response.json({});
+}) as typeof fetch;
+
+const claim = () => get<{ status: string; ghAssigned: number }>('SELECT status, ghAssigned FROM claims WHERE id = 1')!;
+
+test('approval stands when GitHub cannot assign, then the sync assigns after a comment', async () => {
+	assert.deepEqual(await approveClaimAs('admin', 1), { ok: true });
+	assert.deepEqual({ ...claim() }, { status: 'approved', ghAssigned: 0 });
+	assert.ok(calls.some((c) => c === 'POST https://api.github.com/repos/o/r/issues/7/comments'));
+
+	calls.length = 0;
+	await retryAssignments();
+	assert.equal(calls.length, 0, 'no retry until the issue changes');
+
+	assignable = true;
+	run("UPDATE issues SET updatedAt = '2999-01-01T00:00:00Z' WHERE id = 1");
+	await retryAssignments();
+	assert.equal(claim().ghAssigned, 1);
+});
+
+test('a GitHub outage does not block approval', async () => {
+	run("INSERT INTO issues (id, projectId, number, title, url, state, author, createdAt, updatedAt) VALUES (2, 1, 8, 't', 'u', 'open', 'o', '2026-12-01', '2026-12-01')");
+	run("INSERT INTO claims (id, issueId, contributor) VALUES (2, 2, 'kid')");
+	globalThis.fetch = (async () => new Response('down', { status: 502 })) as unknown as typeof fetch;
+	assert.deepEqual(await approveClaimAs('admin', 2), { ok: true });
+	assert.equal(get<{ status: string }>('SELECT status FROM claims WHERE id = 2')!.status, 'approved');
+});

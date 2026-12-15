@@ -50,7 +50,7 @@
 		</div>
 		{#if form?.message || form?.success}
 			<div style="margin:0 20px 14px">
-				{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else}<Notice tone="ok">Claim sent to the mentor. You will get the reply on GitHub and in your dashboard.{#snippet action()}<Button size="sm" href="/dashboard">Open dashboard</Button>{/snippet}</Notice>{/if}
+				{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else}<Notice tone="ok">Claim sent to the mentor. Now leave a short comment on the GitHub issue, so you can be assigned there once it is approved.{#snippet action()}<Button size="sm" href="/dashboard">Open dashboard</Button>{/snippet}</Notice>{/if}
 			</div>
 		{/if}
 		<Tabs bind:value={tab} panel="ptab" tabs={[['issues', `Issues (${issues.length})`], ['about', 'About'], ['mentors', 'Mentors'], ['contrib', 'How to contribute']]} />

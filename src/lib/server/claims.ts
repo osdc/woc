@@ -2,14 +2,13 @@ import { emailOf, send } from './mail.ts';
 import type { User } from '../types.ts';
 import { commentTokenOf, isAdmin, userByLogin } from './auth.ts';
 import { all, get, run, tx } from './db.ts';
-import { assignIssue, comment } from './github.ts';
+import { assignIssue, comment, unassignIssue } from './github.ts';
 import { activeClaimCount, mentorsProject } from './queries.ts';
 import { claimBlocker } from './rules.ts';
 import { rulesNow } from './settings.ts';
 
 type Result = { ok: true } | { ok: false; status: number; message: string };
-type Failure = Extract<Result, { ok: false }>;
-const fail = (status: number, message: string): Failure => ({ ok: false, status, message });
+const fail = (status: number, message: string): Result => ({ ok: false, status, message });
 
 interface ClaimCtx {
 	id: number;
@@ -67,27 +66,64 @@ function loadForMentor(mentor: User, claimId: number): ClaimCtx | Result {
 	return c;
 }
 
-async function assignOnGithub(token: string | null, c: ClaimCtx, login: string): Promise<Failure | null> {
-	if (!token) return null;
-	try {
-		await assignIssue(c.owner, c.repo, c.number, login, token);
-		return null;
-	} catch (e) {
-		return fail(502, `Could not update the GitHub issue: ${(e as Error).message}`);
+const warn = (c: { owner: string; repo: string; number: number }, e: unknown) =>
+	console.warn(`[assign] ${c.owner}/${c.repo}#${c.number}: ${(e as Error).message}`);
+
+function projectToken(projectId: number, first: string | null): string | null {
+	if (first) return first;
+	for (const { id } of all<{ id: number }>(
+		'SELECT u.id FROM project_mentors m JOIN users u ON u.login = m.login COLLATE NOCASE WHERE m.projectId = ? AND u.canComment = 1',
+		projectId
+	)) {
+		const t = commentTokenOf(id);
+		if (t) return t;
 	}
+	return null;
 }
 
-async function announce(token: string | null, c: ClaimCtx, login: string, text: string): Promise<Result | null> {
-	const assigned = await assignOnGithub(token, c, login);
-	if (assigned) return assigned;
-	if (!token) return null;
-	try {
-		await comment(c.owner, c.repo, c.number, text, token);
-		return null;
-	} catch (e) {
-		return fail(502, `Could not update the GitHub issue: ${(e as Error).message}`);
-	}
+async function syncAssignee(c: ClaimCtx, login: string, token: string | null): Promise<boolean> {
+	let ok = false;
+	if (token)
+		try {
+			ok = await assignIssue(c.owner, c.repo, c.number, login, token);
+		} catch (e) {
+			warn(c, e);
+		}
+	run(
+		"UPDATE claims SET ghAssigned = ?, ghTriedAt = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE issueId = ? AND contributor = ? AND status = 'approved'",
+		ok ? 1 : 0,
+		c.issueId,
+		login
+	);
+	return ok;
 }
+
+async function publish(c: ClaimCtx, login: string, actorToken: string | null, verb: string, previous: string | null = null) {
+	const token = projectToken(c.projectId, actorToken);
+	if (token && previous) await unassignIssue(c.owner, c.repo, c.number, previous, token).catch((e) => warn(c, e));
+	const ok = await syncAssignee(c, login, token);
+	if (!token) return;
+	const ask = ok ? '' : ` @${login}, please leave a comment on this issue so GitHub lets us assign it to you.`;
+	await comment(c.owner, c.repo, c.number, `${verb} to @${login} for OSDC Winter of Code.${ask}`, token).catch((e) => warn(c, e));
+}
+
+const UNASSIGNED_SQL = `SELECT c.id, c.issueId, c.contributor, c.status, i.number, i.claimedBy, i.state, p.owner, p.repo, p.id AS projectId
+	FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId
+	WHERE c.status = 'approved' AND c.ghAssigned = 0 AND p.status = 'approved' AND i.state = 'open'`;
+
+async function retry(claims: ClaimCtx[], first: string | null = null) {
+	const tokens = new Map<number, string | null>();
+	let assigned = 0;
+	const waiting: string[] = [];
+	for (const c of claims) {
+		if (!tokens.has(c.projectId)) tokens.set(c.projectId, projectToken(c.projectId, first));
+		if (await syncAssignee(c, c.contributor, tokens.get(c.projectId)!)) assigned++;
+		else waiting.push(`@${c.contributor} on ${c.owner}/${c.repo}#${c.number}`);
+	}
+	return { assigned, waiting };
+}
+
+export const retryAssignments = () => retry(all<ClaimCtx>(`${UNASSIGNED_SQL} AND (c.ghTriedAt IS NULL OR i.updatedAt > c.ghTriedAt)`));
 
 const tokenOfLogin = (login: string) => {
 	const u = userByLogin(login);
@@ -123,9 +159,8 @@ function assignTx(c: ClaimCtx, mentor: string, login: string, claimId: number | 
 async function approve(c: ClaimCtx, mentor: string, token: string | null): Promise<Result> {
 	if (c.status !== 'pending') return fail(400, 'This claim was already handled.');
 	if (c.state !== 'open') return fail(400, 'This issue is closed.');
-	const err = await announce(token, c, c.contributor, `Assigned to @${c.contributor} for OSDC Winter of Code.`);
-	if (err) return err;
 	assignTx(c, mentor, c.contributor, c.id);
+	await publish(c, c.contributor, token, 'Assigned');
 	const u = get<{ id: number; name: string | null }>('SELECT id, name FROM users WHERE login = ?', c.contributor);
 	if (u) send(emailOf(u.id), 'claimApproved', { name: u.name?.split(' ')[0] || c.contributor, repo: `${c.owner}/${c.repo}`, number: c.number, mentor });
 	return { ok: true };
@@ -153,25 +188,10 @@ export async function approveClaimAs(login: string, claimId: number): Promise<Re
 }
 
 export async function assignApprovedClaims(mentor: User): Promise<Result> {
-	const token = commentTokenOf(mentor.id);
-	if (!token) return fail(403, 'Give GitHub access before syncing issue assignments.');
-	const claims = all<ClaimCtx>(
-		`SELECT c.id, c.issueId, c.contributor, c.status, i.number, i.claimedBy, i.state,
-			p.owner, p.repo, p.id AS projectId
-		FROM claims c
-		JOIN issues i ON i.id = c.issueId
-		JOIN projects p ON p.id = i.projectId
-		WHERE c.status = 'approved' AND p.status = 'approved'`
-	).filter((c) => isAdmin(mentor) || mentorsProject(mentor.login, c.projectId));
-	let assigned = 0;
-	const errors: string[] = [];
-	for (const c of claims) {
-		const err = await assignOnGithub(token, c, c.contributor);
-		if (err) errors.push(`@${c.contributor} on ${c.owner}/${c.repo}#${c.number}: ${err.message}`);
-		else assigned++;
-	}
-	return errors.length
-		? fail(502, `Assigned ${assigned} existing claim${assigned === 1 ? '' : 's'}, but ${errors.join('; ')}`)
+	const claims = all<ClaimCtx>(UNASSIGNED_SQL).filter((c) => isAdmin(mentor) || mentorsProject(mentor.login, c.projectId));
+	const { assigned, waiting } = await retry(claims, commentTokenOf(mentor.id));
+	return waiting.length
+		? fail(400, `Assigned ${assigned} on GitHub. Still waiting for a comment on the issue from: ${waiting.join(', ')}.`)
 		: { ok: true };
 }
 
@@ -188,9 +208,8 @@ async function reassign(c: ClaimCtx, mentor: string, token: string | null, login
 	if (target.login.toLowerCase() === c.claimedBy?.toLowerCase()) return fail(400, `Already assigned to @${target.login}.`);
 	const max = rulesNow().maxClaims;
 	if (activeClaimCount(target.login) >= max) return fail(400, `@${target.login} already holds ${max} active claims.`);
-	const err = await announce(token, c, target.login, `Reassigned to @${target.login} for OSDC Winter of Code.`);
-	if (err) return err;
 	assignTx(c, mentor, target.login, null);
+	await publish(c, target.login, token, 'Reassigned', c.claimedBy);
 	send(emailOf(target.id), 'claimApproved', { name: target.name?.split(' ')[0] || target.login, repo: `${c.owner}/${c.repo}`, number: c.number, mentor });
 	return { ok: true };
 }
@@ -205,6 +224,12 @@ export async function reassignClaimAs(actor: string, claimId: number, login: str
 	return c ? reassign(c, actor, tokenOfLogin(actor), login) : fail(404, 'Claim not found.');
 }
 
+async function unassignReleased(claimId: number) {
+	const c = loadClaim(claimId);
+	const token = c && projectToken(c.projectId, null);
+	if (c && token) await unassignIssue(c.owner, c.repo, c.number, c.contributor, token).catch((e) => warn(c, e));
+}
+
 function release(claimId: number, contributor?: string): Result {
 	const c = get<{ issueId: number; status: string; contributor: string }>(
 		'SELECT issueId, status, contributor FROM claims WHERE id = ? AND contributor = coalesce(?, contributor)',
@@ -216,6 +241,7 @@ function release(claimId: number, contributor?: string): Result {
 		run("UPDATE claims SET status = 'released', decidedAt = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = ?", claimId);
 		if (c.status === 'approved') run('UPDATE issues SET claimedBy = NULL WHERE id = ? AND claimedBy = ?', c.issueId, c.contributor);
 	});
+	if (c.status === 'approved') void unassignReleased(claimId);
 	return { ok: true };
 }
 

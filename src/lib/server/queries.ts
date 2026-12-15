@@ -34,7 +34,7 @@ export const issues = (where: string, ...p: (string | number)[]) =>
 
 export const issueById = (id: number) => issues('id = ?', id)[0] ?? null;
 
-const CLAIM_SQL = 'SELECT c.id, c.issueId, c.contributor, c.mentor, c.status, c.createdAt FROM claims c';
+const CLAIM_SQL = 'SELECT c.id, c.issueId, c.contributor, c.mentor, c.status, c.ghAssigned, c.createdAt FROM claims c';
 export const claims = (where: string, ...p: (string | number)[]) =>
 	all<Claim>(`${CLAIM_SQL} WHERE ${where} ORDER BY c.createdAt DESC`, ...p).map((c) => ({ ...c }));
 
