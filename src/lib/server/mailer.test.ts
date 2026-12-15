@@ -76,3 +76,18 @@ test('sending needs a matching preview, is logged, and never mails the same subj
 		['admin', 'Pending mentors', 'Hello', 1, 1, 0, 0]
 	]);
 });
+
+test('templates fill the form, placeholders are filled per person, and unknown ones are refused', async () => {
+	run("UPDATE users SET name = 'Lata Mehra' WHERE login = 'lm'");
+	const t = { template: 'Mentors: give GitHub access', audience: 'Template default' };
+	const p = await formAction('mail', { ...t, mode: 'Preview' }, 'admin');
+	assert.match(p.message!, /^Preview only, nothing sent\. 1 recipients/);
+	assert.match(p.message!, /To: lm@x\.org/);
+	assert.match(p.message!, /Hi Lata,/);
+	assert.match((await formAction('mail', { ...t, mode: 'Send' }, 'admin')).message!, /^Sent 1, failed 0 of 1\./);
+
+	const own = { template: 'Final days', audience: 'Pending mentors', body: 'Hi {name}, {days_left} days, ends {ends}, grace {grace}.', mode: 'Preview' };
+	assert.match((await formAction('mail', own, 'admin')).message!, /Hi pm, \d+ days, ends 1 January, grace 4 January\./);
+	assert.match((await formAction('mail', { ...own, body: 'Hi {nmae}' }, 'admin')).message!, /Unknown placeholder \{nmae\}/);
+	assert.match((await formAction('mail', { mode: 'Preview', template: 'None', audience: 'Template default', subject: 'S', body: 'B' }, 'admin')).message!, /Pick an audience/);
+});

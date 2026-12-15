@@ -81,3 +81,7 @@ Run under systemd with `EnvironmentFile=/etc/woc.env` and `DATABASE_PATH` on per
 - `queries.ts` `prNote`: why a PR has no points; shown on the dashboard and in the admin zero-point queue.
 - `results.ts`: after `scoringClosesAt`, `/certificate/[login]` renders a printable certificate for scoring contributors and mentors of live projects, the leaderboard shows final results, and the admin form "Results and certificates" mails everyone their link once.
 - `/conduct` is the code of conduct, linked from the site footer and every mail footer.
+
+## Admin mailer and templates
+
+The admin "Send mail" form (`src/lib/server/mailer.ts`) sends to an audience: a saved SQL filter, or specific logins and emails. Picking a template from `src/lib/server/mail-templates.ts` fills the audience, subject, heading, body and button; any field typed into the form overrides the template's. Placeholders are filled at send time: `{projects}`, `{today}`, `{ends}`, `{grace}` and `{days_left}` once for the whole mail from the database and `season.ts`, and `{name}` (first word of the GitHub name, else the login) and `{login}` per recipient. Unknown placeholders are refused. Sending needs a preview of the same input first, skips anyone who already got the same subject unless forced, logs every send in `mail_log`, and saves each mail to the Sent folder. To add a template, add an entry to `templates`.
