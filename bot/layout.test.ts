@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { desired, id, plan, sig, type Seen, type Spec } from './layout.ts';
+import { desired, fitMessage, id, plan, sig, type Seen, type Spec } from './layout.ts';
 
 const applied = (specs: Spec[], prev = new Map<string, Seen>()) => {
 	const seen = new Map(prev);
@@ -40,4 +40,12 @@ test('hand edits are repaired', () => {
 	seen.delete('channel:mentors');
 	const fix = plan(specs, seen);
 	assert.deepEqual(fix.map((a) => [a.op, a.spec.key]), [['update', 'general'], ['create', 'mentors']]);
+});
+
+test('project list message stays under the Discord limit', () => {
+	const lines = Array.from({ length: 60 }, (_, i) => `owner${i}/repo${i}: ${'x'.repeat(60)} (easy)`);
+	const text = fitMessage('Projects:\n', lines, (n) => `…and ${n} more at https://woc.osdc.dev/projects`);
+	assert.ok(text.length <= 2000);
+	assert.match(text, /and \d+ more/);
+	assert.equal(fitMessage('h', ['a', 'b'], () => 'more'), 'h\na\nb');
 });

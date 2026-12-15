@@ -95,3 +95,13 @@ export function plan(specs: Spec[], seen: Map<string, Seen>): Action[] {
 	}
 	return out;
 }
+
+export function fitMessage(head: string, lines: string[], more: (left: number) => string, max = 2000) {
+	let text = head;
+	for (let i = 0; i < lines.length; i++) {
+		const tail = i + 1 < lines.length ? more(lines.length - i - 1) : '';
+		if (`${text}\n${lines[i]}\n${tail}`.length > max) return `${text}\n${more(lines.length - i)}`;
+		text += `\n${lines[i]}`;
+	}
+	return text;
+}

@@ -14,7 +14,7 @@ import {
 	type MessageCreateOptions,
 	type TextChannel
 } from 'discord.js';
-import { desired, plan, sig, slugOf, type Seen } from './layout.ts';
+import { desired, fitMessage, plan, sig, slugOf, type Seen } from './layout.ts';
 
 const { DISCORD_TOKEN: token, DISCORD_GUILD_ID: guildId } = process.env;
 if (!token || !guildId) {
@@ -110,7 +110,8 @@ async function pinned(g: Guild, key: string, chKey: string, body: MessageCreateO
 }
 
 const renderProjects = (g: Guild) => {
-	const list = projects().slice(0, 25);
+	const listed = projects();
+	const list = listed.slice(0, 25);
 	const menu = new StringSelectMenuBuilder()
 		.setCustomId('join')
 		.setPlaceholder('Pick projects to join')
@@ -119,7 +120,11 @@ const renderProjects = (g: Guild) => {
 		.addOptions(list.map((p) => ({ label: `${p.owner}/${p.repo}`.slice(0, 100), value: slugOf(p), description: (p.tagline || p.language || p.difficulty).slice(0, 100) })));
 	return pinned(g, 'projects', 'find-a-project', {
 		content: list.length
-			? `Winter of Code projects. Pick one or more below to see their channels, or use /join.\n\n${list.map((p) => `${p.owner}/${p.repo}: ${p.tagline || p.language} (${p.difficulty})`).join('\n')}`
+			? fitMessage(
+					'Winter of Code projects. Pick one or more below to see their channels, or use /join.\n',
+					listed.map((p) => `${p.owner}/${p.repo}: ${p.tagline || p.language} (${p.difficulty})`),
+					(n) => `…and ${n} more at ${env.origin}/projects`
+				)
 			: 'No projects are listed yet.',
 		components: list.length ? [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)] : [],
 		allowedMentions: { parse: [] }
@@ -204,11 +209,13 @@ const every = (ms: number, fn: () => Promise<unknown>) => {
 	go();
 };
 
+process.on('unhandledRejection', (e) => console.error('[bot] unhandled', e));
+
 client.once(Events.ClientReady, async (c) => {
 	const g = await c.guilds.fetch(guildId);
 	await g.commands.set(commands.map((x) => x.toJSON()));
 	const n = await sync(g);
-	await renderProjects(g);
+	await renderProjects(g).catch((e) => console.error('[bot] projects message', e));
 	console.log(`[bot] ready as ${c.user.tag} in ${g.name}, sync made ${n} changes`);
 	every(60_000, () => feed(g));
 	every(120_000, () => reconcile(g));
