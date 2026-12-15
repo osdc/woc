@@ -68,6 +68,8 @@ export interface PullRequest {
 	reviewState: 'none' | 'changes_requested' | 'approved';
 	linkedIssue: number | null;
 	points: number;
+	mergedAt: string | null;
+	createdAt: string;
 	updatedAt: string;
 }
 

@@ -164,7 +164,8 @@ const migrations = [
 		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
 		decidedAt TEXT
 	);
-	CREATE INDEX mentor_requests_project ON mentor_requests (projectId, status);`
+	CREATE INDEX mentor_requests_project ON mentor_requests (projectId, status);`,
+	'ALTER TABLE claims ADD COLUMN warnedAt TEXT;'
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

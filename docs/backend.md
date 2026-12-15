@@ -73,3 +73,11 @@ NODE_ENV=production ORIGIN=https://woc.osdc.dev PORT=3000 node build
 ```
 
 Run under systemd with `EnvironmentFile=/etc/woc.env` and `DATABASE_PATH` on persistent disk; nginx proxies to `PORT`. Back up with `sqlite3 woc.db ".backup woc-$(date +%F).db"` (safe while running in WAL mode). Single process only: the sync loop and SQLite writer are per process.
+
+## Event flow automation
+
+- `reminders.ts`: mentor digests at 10:00 IST, Mondays before coding and daily during it, only for claims pending over 24 h or PRs unreviewed for 3 days. Every 15 minutes during coding, approved claims with no PR from the claimant (linked to the issue, or opened in the project after the claim) get the `idleClaim` warning after 4 days (`claims.warnedAt`) and are released after 7 days, at least 2 days after the warning, with a `claimExpired` mail. The clock starts at `max(decidedAt, codingStarts)`; reassigning restarts it.
+- `rules.ts`: a PR opened before `codingEnds` still scores if merged within `MERGE_GRACE_DAYS` (3) after it. `scoringClosesAt` is when scores are final.
+- `queries.ts` `prNote`: why a PR has no points; shown on the dashboard and in the admin zero-point queue.
+- `results.ts`: after `scoringClosesAt`, `/certificate/[login]` renders a printable certificate for scoring contributors and mentors of live projects, the leaderboard shows final results, and the admin form "Results and certificates" mails everyone their link once.
+- `/conduct` is the code of conduct, linked from the site footer and every mail footer.

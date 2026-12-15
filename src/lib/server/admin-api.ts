@@ -9,7 +9,7 @@ import { decideMentorRequestAs, pendingMentorRequests } from './mentor-requests.
 import { emailOf, send } from './mail.ts';
 import { addProject, removeProject } from './projects.ts';
 import { approveClaimAs, declineClaimAs, releaseClaimAs } from './claims.ts';
-import { projects, rescore } from './queries.ts';
+import { prNote, projects, rescore } from './queries.ts';
 import { syncAll } from './sync.ts';
 
 export function verify(req: Request, path: string, body: string): string | null {
@@ -106,25 +106,15 @@ const claimItem = (c: ClaimRow, since: string | null, sinceLabel: string) => ({
 });
 const CLAIM_COLS = ['Issue', 'Project', 'Contributor', 'Mentors', 'Waiting'];
 
-const PR_SQL = `SELECT pr.id, pr.projectId, pr.number, pr.title, pr.url, pr.author, pr.updatedAt, pr.mergedAt, pr.linkedIssue,
+const PR_SQL = `SELECT pr.id, pr.projectId, pr.number, pr.title, pr.url, pr.author, pr.state, pr.points, pr.createdAt, pr.updatedAt, pr.mergedAt, pr.linkedIssue,
 	p.owner || '/' || p.repo AS slug, (SELECT group_concat(login, ', ') FROM project_mentors m WHERE m.projectId = p.id) AS mentors
 	FROM pull_requests pr JOIN projects p ON p.id = pr.projectId`;
-type PrRow = { id: number; projectId: number; number: number; title: string; url: string; author: string; updatedAt: string; mergedAt: string | null; linkedIssue: number | null; slug: string; mentors: string | null };
+type PrRow = { id: number; projectId: number; number: number; title: string; url: string; author: string; state: string; points: number; createdAt: string; updatedAt: string; mergedAt: string | null; linkedIssue: number | null; slug: string; mentors: string | null };
 const WAITING_WHERE = "pr.state = 'open' AND pr.reviewState = 'none' AND pr.updatedAt < ?";
 const ZERO_WHERE = "pr.state = 'merged' AND pr.points = 0";
 const waitingPrs = () => all<PrRow>(`${PR_SQL} WHERE ${WAITING_WHERE} ORDER BY pr.updatedAt`, hoursAgo(LIMITS.reviewWaitDays * 24));
 const zeroPrs = () => all<PrRow>(`${PR_SQL} WHERE ${ZERO_WHERE} ORDER BY pr.mergedAt DESC`);
 
-function whyZero(pr: PrRow): string {
-	if (get('SELECT 1 FROM users WHERE login = ? AND blocked = 1', pr.author)) return `@${pr.author} is blocked.`;
-	if (pr.linkedIssue == null) return 'No linked issue. The PR does not say Fixes #n.';
-	const i = get<{ difficulty: string | null; claimedBy: string | null }>('SELECT difficulty, claimedBy FROM issues WHERE projectId = ? AND number = ?', pr.projectId, pr.linkedIssue);
-	if (!i) return `Linked issue #${pr.linkedIssue} is not in ${pr.slug}.`;
-	const owner = get("SELECT 1 FROM claims c JOIN issues x ON x.id = c.issueId WHERE x.projectId = ? AND x.number = ? AND c.status = 'approved' AND lower(c.contributor) = lower(?)", pr.projectId, pr.linkedIssue, pr.author);
-	if (!owner && i.claimedBy?.toLowerCase() !== pr.author.toLowerCase()) return `@${pr.author} is not the approved claimant of #${pr.linkedIssue}${i.claimedBy ? ` (@${i.claimedBy} is)` : ''}.`;
-	if (!i.difficulty) return `Issue #${pr.linkedIssue} has no difficulty label.`;
-	return 'Merged outside the coding window, or another PR already scored this issue.';
-}
 
 const unlabelled = () => new Map(all<{ projectId: number; n: number }>("SELECT projectId, count(*) AS n FROM issues WHERE state = 'open' AND difficulty IS NULL GROUP BY projectId").map((r) => [r.projectId, r.n]));
 const gapsOf = (p: Project, u: Map<number, number>) =>
@@ -276,7 +266,7 @@ const queues: Record<string, QueueDef> = {
 				person: { login: pr.author },
 				link: pr.url,
 				cells: [`#${pr.number} ${pr.title}`, pr.slug, pr.author, pr.linkedIssue ? `#${pr.linkedIssue}` : 'none', day(pr.mergedAt ?? '')],
-				detail: [{ label: 'Reason', value: whyZero(pr) }, { label: 'Pull request', value: pr.url }, { label: 'Mentors', value: pr.mentors ?? 'none' }],
+				detail: [{ label: 'Reason', value: prNote(pr) }, { label: 'Pull request', value: pr.url }, { label: 'Mentors', value: pr.mentors ?? 'none' }],
 				values: { issue: pr.linkedIssue ? String(pr.linkedIssue) : '' }
 			}))
 		}),

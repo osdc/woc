@@ -38,6 +38,8 @@
 	{:else if change}
 		<Notice><b>Next step:</b> changes were requested on #{change.number} {change.title}. Reply or push a fix.{#snippet action()}<Button size="sm" variant="def" href={change.url}>Open pull request</Button>{/snippet}</Notice>
 	{/if}
+	{#if data.certificate}<Notice tone="ok">Winter of Code is over and the scores are final. Thank you for taking part.{#snippet action()}<Button size="sm" variant="def" href="/certificate/{user.login}">Your certificate</Button>{/snippet}</Notice>{/if}
+	{#if data.applied && !data.discordLinked}<Notice>Link your Discord to get your project's chat and help channels: type <b>/link</b> in the OSDC Discord server and open the link it sends you.</Notice>{/if}
 
 	{#if data.picks?.projects.length}
 		{@const pk = data.picks}
@@ -84,7 +86,7 @@
 				<TreeView label="Pull requests" rows={data.prs} empty="No pull requests yet. Open one that says Fixes #number." cols={['Pull request', 'Status', { label: 'Points', num: true }]}>
 					{#snippet row(p)}
 						<tr>
-							<td><a href={p.url}>#{p.number} {p.title}</a></td>
+							<td><a href={p.url}>#{p.number} {p.title}</a>{#if p.note}<br /><small class="fg3">{p.note}</small>{/if}</td>
 							<td><Badge tone={p.state === 'open' && p.reviewState === 'changes_requested' ? 'mid' : PR[p.state][0]}>{p.state === 'open' && p.reviewState === 'changes_requested' ? 'Changes requested' : PR[p.state][1]}</Badge></td>
 							<td class="num">{p.points ? `+${p.points}` : '-'}</td>
 						</tr>

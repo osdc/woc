@@ -6,6 +6,7 @@ import { MAIL_LOG, mailForm } from './mailer.ts';
 import { leaderboard, rescoreAll } from './queries.ts';
 import { rulesNow, saveRules } from './settings.ts';
 import { sendReminders } from './reminders.ts';
+import { sendResults } from './results.ts';
 
 export type QueueDef = { build: () => Omit<Queue, 'id'>; run: Record<string, (id: number, f: Record<string, string>, actor: string) => unknown> };
 export type FormDef = { form: Omit<Form, 'id'>; run: (f: Record<string, string>, actor: string) => Result | Promise<Result> };
@@ -116,11 +117,15 @@ export const toolForms: Record<string, FormDef> = {
 		}
 	},
 	reminders: {
-		form: { title: 'Weekly reminders', submit: 'Send reminders now', fields: [] },
+		form: { title: 'Reminders', submit: 'Send reminders now', fields: [] },
 		run: () => {
 			const r = sendReminders();
-			return { ok: true, message: `Mailed ${r.mentors} mentors and ${r.contributors} idle contributors. They also go out every Monday at 10:00 IST.` };
+			return { ok: true, message: `Mailed ${r.mentors} mentors. Warned ${r.warned} idle claims, released ${r.released}. Digests go out daily at 10:00 IST during coding; idle claims are checked every 15 minutes.` };
 		}
+	},
+	results: {
+		form: { title: 'Results and certificates', submit: 'Send results', fields: [{ name: 'again', label: 'Send again', options: ['No', 'Yes'] }] },
+		run: (f) => sendResults(f.again === 'Yes')
 	},
 	mail: mailForm,
 	block: {

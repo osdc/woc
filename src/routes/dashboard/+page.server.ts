@@ -2,8 +2,9 @@ import { releaseClaim } from '#lib/server/claims.ts';
 import { get } from '#lib/server/db.ts';
 import { hasSubmitted } from '#lib/server/forms.ts';
 import { field, requireUser, toAction } from '#lib/server/guards.ts';
-import { avatarOf, claims, issueById, pulls, standing } from '#lib/server/queries.ts';
+import { avatarOf, claims, issueById, prNote, pulls, standing } from '#lib/server/queries.ts';
 import { recommend } from '#lib/server/recommend.ts';
+import { certificateOf, resultsOpen } from '#lib/server/results.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => {
@@ -20,7 +21,9 @@ export const load: PageServerLoad = (event) => {
 	return {
 		mentor: mentor ? { login: mentor, avatarUrl: avatarOf(mentor) } : null,
 		claims: mine,
-		prs: pulls('author = ?', user.login),
+		prs: pulls('author = ?', user.login).map((p) => ({ ...p, note: prNote(p) })),
+		certificate: resultsOpen() && !!certificateOf(user.login),
+		discordLinked: !!get('SELECT 1 FROM users WHERE id = ? AND discordId IS NOT NULL', user.id),
 		...standing(user.login),
 		applied: hasSubmitted(user.id, 'contributor'),
 		picks: recommend(user.id)

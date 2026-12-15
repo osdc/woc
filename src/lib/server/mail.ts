@@ -147,14 +147,35 @@ export const templates = {
 			]
 		};
 	},
-	idleClaim: (v: { name: string; repo: string; number: number }): Mail => ({
+	idleClaim: (v: { name: string; repo: string; number: number; releaseOn: string }): Mail => ({
 		subject: `Still working on ${v.repo}#${v.number}?`,
 		title: `How is ${v.repo}#${v.number} going?`,
 		blocks: [
-			`Hi ${v.name}, your claim was approved a while ago and we have not seen a pull request yet.`,
-			`Stuck? Ask on the issue, your mentor will help. Open a draft pull request that says "Fixes #${v.number}" early, so they can see where you are.`,
-			'If you cannot finish it, release the claim from your dashboard so someone else can pick it up.',
+			`Hi ${v.name}, your claim was approved a while ago and we have not seen a pull request from you on ${v.repo} yet.`,
+			`To keep the issue, open a pull request (a draft is fine) that says "Fixes #${v.number}". If there is still none on ${v.releaseOn}, the claim is released so someone else can pick it up.`,
+			'Stuck? Ask on the issue or in the project help channel, your mentor will help.',
 			{ button: ['Open your dashboard', '/dashboard'] }
+		]
+	}),
+	results: (v: { name: string; points: number; rank: number | null; mentor: boolean; path: string }): Mail => ({
+		subject: 'Winter of Code results and your certificate',
+		title: `Thank you, ${v.name}`,
+		blocks: [
+			v.points
+				? `Winter of Code is over and the scores are final. You finished with ${v.points} points${v.rank ? `, rank #${v.rank}` : ''}.`
+				: 'Winter of Code is over and the scores are final.',
+			...(v.mentor ? ['Thank you for mentoring. Contributors could not have done it without your reviews.'] : []),
+			'Your certificate is ready. Open it and use Print to save it as a PDF.',
+			{ button: ['Open your certificate', v.path] },
+			{ button: ['See the final leaderboard', '/leaderboard'] }
+		]
+	}),
+	claimExpired: (v: { name: string; repo: string; number: number }): Mail => ({
+		subject: `Released: ${v.repo}#${v.number}`,
+		title: 'Your claim was released',
+		blocks: [
+			`Hi ${v.name}, ${v.repo}#${v.number} had no pull request for a week, so it is open for others again. You can claim it or another issue again from the projects page.`,
+			{ button: ['Find an issue', '/projects'] }
 		]
 	})
 };
@@ -170,7 +191,7 @@ export function render(m: Mail) {
 		...m.blocks.map((b) => (typeof b === 'string' ? b : 'button' in b ? `${b.button[0]}: ${url(b.button[1])}` : b.list.map((l, i) => `${i + 1}. ${l}`).join('\n'))),
 		'',
 		'OSDC core team',
-		'info@osdc.dev · https://osdc.dev'
+		'info@osdc.dev · Code of conduct: https://woc.osdc.dev/conduct · https://osdc.dev'
 	].join('\n\n');
 	const body = m.blocks
 		.map((b) =>
@@ -186,7 +207,7 @@ export function render(m: Mail) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border:1px solid #babdb6;border-radius:4px">
 <tr><td style="background:#d3d7cf;border-bottom:1px solid #babdb6;padding:9px 16px;font-size:13px;font-weight:700;color:#2e3436">OSDC Winter of Code</td></tr>
 <tr><td style="padding:24px 24px 8px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${esc(m.title)}</h1>${body}</td></tr>
-<tr><td style="padding:14px 24px;border-top:1px solid #d3d7cf;font-size:13px;color:#555753">OSDC core team · <a href="mailto:info@osdc.dev" style="color:#ce5c00">info@osdc.dev</a> · <a href="https://osdc.dev" style="color:#ce5c00">osdc.dev</a></td></tr>
+<tr><td style="padding:14px 24px;border-top:1px solid #d3d7cf;font-size:13px;color:#555753">OSDC core team · <a href="mailto:info@osdc.dev" style="color:#ce5c00">info@osdc.dev</a> · <a href="https://woc.osdc.dev/conduct" style="color:#ce5c00">Code of conduct</a> · <a href="https://osdc.dev" style="color:#ce5c00">osdc.dev</a></td></tr>
 </table></td></tr></table></body></html>`;
 	return { subject: m.subject, text, html };
 }

@@ -43,3 +43,5 @@
 </header>
 
 <main id="main">{@render children()}</main>
+
+<footer class="wrap fg3" style="padding-block:8px 28px;font-size:13px"><a href="/conduct">Code of conduct</a> · <a href="mailto:info@osdc.dev">info@osdc.dev</a> · <a href="https://osdc.dev">osdc.dev</a></footer>

@@ -1,7 +1,7 @@
 import type { Claim, Difficulty, InboxItem, Issue, LeaderRow, Project, PullRequest } from '../types.ts';
 import { season } from '../season.ts';
 import { all, get, run } from './db.ts';
-import { scorePrs } from './rules.ts';
+import { inWindow, scorePrs } from './rules.ts';
 import { rulesNow } from './settings.ts';
 
 export const avatarOf = (login: string) =>
@@ -45,7 +45,7 @@ export const activeClaimCount = (login: string) =>
 		login
 	)!.n;
 
-const PR_SQL = `SELECT id, projectId, number, title, url, author, state, reviewState, linkedIssue, points, updatedAt FROM pull_requests`;
+const PR_SQL = `SELECT id, projectId, number, title, url, author, state, reviewState, linkedIssue, points, mergedAt, createdAt, updatedAt FROM pull_requests`;
 export const pulls = (where: string, ...p: (string | number)[]) =>
 	all<PullRequest>(`${PR_SQL} WHERE ${where} ORDER BY updatedAt DESC`, ...p).map((r) => ({ ...r }));
 
@@ -128,8 +128,8 @@ export function rescore(projectId: number) {
 			difficulty: r.difficulty,
 			owners: new Set([r.claimedBy, ...(r.approved?.split(',') ?? [])].filter(Boolean).map((x) => x!.toLowerCase()))
 		});
-	const prs = all<{ id: number; author: string; state: string; mergedAt: string | null; linkedIssue: number | null; points: number }>(
-		'SELECT id, author, state, mergedAt, linkedIssue, points FROM pull_requests WHERE projectId = ?',
+	const prs = all<{ id: number; author: string; state: string; mergedAt: string | null; linkedIssue: number | null; points: number; createdAt: string }>(
+		'SELECT id, author, state, mergedAt, linkedIssue, points, createdAt FROM pull_requests WHERE projectId = ?',
 		projectId
 	);
 	const blocked = new Set(all<{ login: string }>('SELECT lower(login) AS login FROM users WHERE blocked = 1').map((u) => u.login));
@@ -138,3 +138,22 @@ export function rescore(projectId: number) {
 }
 
 export const rescoreAll = () => all<{ id: number }>('SELECT id FROM projects').forEach((p) => rescore(p.id));
+
+export function prNote(pr: { projectId: number; author: string; state: string; points: number; linkedIssue: number | null; mergedAt: string | null; createdAt?: string }): string {
+	if (pr.points > 0 || pr.state === 'closed') return '';
+	if (get('SELECT 1 FROM users WHERE login = ? AND blocked = 1', pr.author)) return `@${pr.author} is blocked.`;
+	if (pr.linkedIssue == null) return 'Not linked to an issue. Add "Fixes #<issue number>" to the description.';
+	if (!get('SELECT 1 FROM issues WHERE projectId = ? AND number = ?', pr.projectId, pr.linkedIssue)) return `Issue #${pr.linkedIssue} is not part of this project on Winter of Code.`;
+	const i = get<{ claimedBy: string | null }>('SELECT claimedBy FROM issues WHERE projectId = ? AND number = ?', pr.projectId, pr.linkedIssue)!;
+	const owner = get(
+		"SELECT 1 FROM claims c JOIN issues x ON x.id = c.issueId WHERE x.projectId = ? AND x.number = ? AND c.status = 'approved' AND c.contributor = ? COLLATE NOCASE",
+		pr.projectId,
+		pr.linkedIssue,
+		pr.author
+	);
+	if (!owner && i.claimedBy?.toLowerCase() !== pr.author.toLowerCase())
+		return `@${pr.author} is not the approved claimant of #${pr.linkedIssue}${i.claimedBy ? ` (@${i.claimedBy} is)` : ''}. Claim it on the site first.`;
+	if (pr.state === 'open') return '';
+	if (pr.mergedAt && !inWindow({ mergedAt: pr.mergedAt, createdAt: pr.createdAt }, season)) return 'Merged outside the coding window.';
+	return 'Another pull request already scored this issue.';
+}

@@ -97,7 +97,7 @@ test('linking an issue to a zero-point merged PR rescores it and checks the proj
 	run("INSERT INTO pull_requests (projectId, number, title, url, author, state, reviewState, mergedAt, createdAt, updatedAt) VALUES (?, 5, 'p', 'u', 'dev', 'merged', 'approved', '2026-12-20T10:00:00Z', ?, ?)", pid, ago(0), ago(0));
 	const prid = get<{ id: number }>('SELECT id FROM pull_requests WHERE projectId = ? AND number = 5', pid)!.id;
 	const zero = manifest().queues.find((q) => q.id === 'zero')!.items.find((i) => i.id === String(prid))!;
-	assert.match(zero.detail![0].value, /No linked issue/);
+	assert.match(zero.detail![0].value, /Not linked to an issue/);
 	assert.equal((await queueAction('zero', 'link', prid, { issue: '7' })).ok, false);
 	assert.equal((await queueAction('zero', 'link', prid, { issue: '#3' })).ok, true);
 	assert.deepEqual({ ...get<{ linkedIssue: number; points: number; linkedManual: number }>('SELECT linkedIssue, points, linkedManual FROM pull_requests WHERE id = ?', prid)! }, { linkedIssue: 3, points: 25, linkedManual: 1 });

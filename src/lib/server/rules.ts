@@ -19,20 +19,29 @@ export function linkedIssueNumber(body: string | null | undefined, title = ''): 
 	return m ? Number(m[1]) : null;
 }
 
+export const MERGE_GRACE_DAYS = 3;
+type Window = { codingStarts: string; codingEnds: string };
+export const scoringClosesAt = (w: Window) => new Date(Date.parse(w.codingEnds) + MERGE_GRACE_DAYS * 86400000).toISOString();
+
+export function inWindow(pr: { mergedAt: string; createdAt?: string }, w: Window) {
+	const t = Date.parse(pr.mergedAt), end = Date.parse(w.codingEnds);
+	if (t < Date.parse(w.codingStarts)) return false;
+	return t <= end || (!!pr.createdAt && Date.parse(pr.createdAt) <= end && t <= Date.parse(scoringClosesAt(w)));
+}
+
 export function pointsFor(
-	pr: { state: string; mergedAt: string | null; linkedIssue: number | null },
+	pr: { state: string; mergedAt: string | null; linkedIssue: number | null; createdAt?: string },
 	issueDifficulty: Difficulty | null | undefined,
 	window: { codingStarts: string; codingEnds: string },
 	points: Record<Difficulty, number> = POINTS
 ): number {
 	if (pr.state !== 'merged' || !pr.mergedAt || pr.linkedIssue == null || issueDifficulty === undefined) return 0;
-	const t = Date.parse(pr.mergedAt);
-	if (t < Date.parse(window.codingStarts) || t > Date.parse(window.codingEnds)) return 0;
+	if (!inWindow({ mergedAt: pr.mergedAt, createdAt: pr.createdAt }, window)) return 0;
 	return points[issueDifficulty ?? 'easy'];
 }
 
 export function scorePrs(
-	prs: { id: number; author: string; state: string; mergedAt: string | null; linkedIssue: number | null }[],
+	prs: { id: number; author: string; state: string; mergedAt: string | null; linkedIssue: number | null; createdAt?: string }[],
 	issues: Map<number, { difficulty: Difficulty | null; owners: Set<string> }>,
 	window: { codingStarts: string; codingEnds: string },
 	points: Record<Difficulty, number> = POINTS

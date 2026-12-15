@@ -125,3 +125,12 @@ test('"something else" answers pass only when the question allows them', () => {
 	assert.equal(questionError({ ...multi, type: 'choice' }, 'Nim'), null);
 	assert.ok(questionError({ ...multi, type: 'choice', other: false }, 'Nim'));
 });
+
+test('PRs opened before the end may merge during the grace days', () => {
+	const w = { codingStarts: '2026-12-15T00:00:00+05:30', codingEnds: '2027-01-01T23:59:59+05:30' };
+	const pr = (createdAt: string, mergedAt: string) => ({ state: 'merged', linkedIssue: 1, createdAt, mergedAt });
+	assert.equal(pointsFor(pr('2026-12-30T00:00:00Z', '2027-01-03T10:00:00Z'), 'hard', w), 50);
+	assert.equal(pointsFor(pr('2027-01-02T00:00:00Z', '2027-01-03T10:00:00Z'), 'hard', w), 0);
+	assert.equal(pointsFor(pr('2026-12-30T00:00:00Z', '2027-01-06T00:00:00Z'), 'hard', w), 0);
+	assert.equal(pointsFor(pr('2026-12-10T00:00:00Z', '2026-12-14T00:00:00Z'), 'easy', w), 0);
+});
