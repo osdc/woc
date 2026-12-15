@@ -46,11 +46,11 @@
 				<p>{p.tagline}</p>
 				<div class="row"><Lang lang={p.language} /><span>{p.stars} stars</span><span>{open.length} open of {issues.length} issues</span><Badge difficulty={p.difficulty} /></div>
 			</div>
-			<div class="row"><Button href="https://github.com/{p.owner}/{p.repo}">View on GitHub</Button><Button variant="def" onclick={() => (tab = 'issues')}>Claim an issue</Button></div>
+			<div class="row"><Button href="https://github.com/{p.owner}/{p.repo}">View on GitHub</Button>{#if data.mentorAsk === 'can'}<form method="POST" action="?/mentor" use:enhance><Button>Mentor this project</Button></form>{:else if data.mentorAsk === 'pending'}<Button disabled>Mentor request sent</Button>{/if}<Button variant="def" onclick={() => (tab = 'issues')}>Claim an issue</Button></div>
 		</div>
 		{#if form?.message || form?.success}
 			<div style="margin:0 20px 14px">
-				{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else}<Notice tone="ok">Claim sent to the mentor. Now leave a short comment on the GitHub issue, so you can be assigned there once it is approved.{#snippet action()}<Button size="sm" href="/dashboard">Open dashboard</Button>{/snippet}</Notice>{/if}
+				{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else if form?.asked}<Notice tone="ok">Request sent. The project's mentors got an email, and you will get one when they decide.</Notice>{:else}<Notice tone="ok">Claim sent to the mentor. Now leave a short comment on the GitHub issue, so you can be assigned there once it is approved.{#snippet action()}<Button size="sm" href="/dashboard">Open dashboard</Button>{/snippet}</Notice>{/if}
 			</div>
 		{/if}
 		<Tabs bind:value={tab} panel="ptab" tabs={[['issues', `Issues (${issues.length})`], ['about', 'About'], ['mentors', 'Mentors'], ['contrib', 'How to contribute']]} />

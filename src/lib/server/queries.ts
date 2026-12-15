@@ -100,6 +100,10 @@ export function inbox(projectIds: number[]): InboxItem[] {
 			FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId
 			WHERE c.status = 'pending' AND p.id IN (${ids})
 		UNION ALL
+		SELECT 'mentor_request', r.id, ${slug}, 'Co-mentor ' || ${slug}, r.login, 1, r.createdAt, 'https://github.com/' || r.login
+			FROM mentor_requests r JOIN projects p ON p.id = r.projectId
+			WHERE r.status = 'pending' AND p.id IN (${ids})
+		UNION ALL
 		SELECT 'new_issue', i.id, ${slug}, i.title, i.author, i.createdAt > ?, i.createdAt, i.url
 			FROM issues i JOIN projects p ON p.id = i.projectId
 			WHERE i.state = 'open' AND i.claimedBy IS NULL AND i.createdAt > ? AND p.id IN (${ids})

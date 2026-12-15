@@ -1,6 +1,7 @@
 import { canComment, isAdmin } from '#lib/server/auth.ts';
 import { approveClaim, assignApprovedClaims, declineClaim, reassignClaim } from '#lib/server/claims.ts';
 import { all } from '#lib/server/db.ts';
+import { decideMentorRequest } from '#lib/server/mentor-requests.ts';
 import { field, requireMentor, toAction } from '#lib/server/guards.ts';
 import { activeClaimCount, avatarOf, inbox, mentoredProjectIds, pulls, standing } from '#lib/server/queries.ts';
 import type { User } from '#lib/types.ts';
@@ -59,6 +60,16 @@ export const actions: Actions = {
 	approve: act(approveClaim),
 	decline: act(declineClaim),
 	assign: act(reassignClaim),
+	approveMentor: async (event) => {
+		const mentor = requireMentor(event);
+		const [id] = await field(event.request, 'requestId');
+		return toAction(decideMentorRequest(mentor, Number(id), true));
+	},
+	declineMentor: async (event) => {
+		const mentor = requireMentor(event);
+		const [id] = await field(event.request, 'requestId');
+		return toAction(decideMentorRequest(mentor, Number(id), false));
+	},
 	syncAssignments: async (event) => {
 		const mentor = requireMentor(event);
 		return toAction(await assignApprovedClaims(mentor));

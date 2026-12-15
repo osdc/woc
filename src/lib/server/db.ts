@@ -154,7 +154,17 @@ const migrations = [
 	CREATE INDEX mail_recipients_email ON mail_recipients (email);`,
 	'ALTER TABLE mail_log ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;',
 	'ALTER TABLE issues ADD COLUMN curated INTEGER NOT NULL DEFAULT 0;',
-	'ALTER TABLE claims ADD COLUMN ghAssigned INTEGER NOT NULL DEFAULT 0; ALTER TABLE claims ADD COLUMN ghTriedAt TEXT;'
+	'ALTER TABLE claims ADD COLUMN ghAssigned INTEGER NOT NULL DEFAULT 0; ALTER TABLE claims ADD COLUMN ghTriedAt TEXT;',
+	`CREATE TABLE mentor_requests (
+		id INTEGER PRIMARY KEY,
+		projectId INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+		login TEXT NOT NULL COLLATE NOCASE,
+		status TEXT NOT NULL DEFAULT 'pending',
+		decidedBy TEXT,
+		createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ')),
+		decidedAt TEXT
+	);
+	CREATE INDEX mentor_requests_project ON mentor_requests (projectId, status);`
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });

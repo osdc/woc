@@ -38,6 +38,7 @@ Seeded users all start with `demo-`. The seed is idempotent and is for dev only:
 - `auth.ts` sessions (sha256 of a random token stored, 30-day sliding expiry, refreshed when under 15 days left), user lookup and roles, token encryption.
 - `rules.ts` pure logic: label to difficulty, PR to issue linking, points, claim limits, form validation. Fully unit tested.
 - `queries.ts` read models for routes, leaderboard, inbox, `rescore`.
+- `mentor-requests.ts` an approved mentor asks to co-mentor a live project from its page; the project's mentors get an email and an inbox item, and they or an admin (queue `mentorRequests`) approve or decline, which emails the requester and adds `project_mentors` on approval.
 - `claims.ts` claim, approve, decline, reassign, release. `forms.ts` drafts and submissions. `sync.ts` GitHub polling. `github.ts` REST helper. `guards.ts` route guards and action helpers.
 
 ## Rules

@@ -5,6 +5,7 @@ import { type FormDef, type QueueDef, sqlTable, toolForms, toolQueues, toolStats
 import { all, get, run, tx } from './db.ts';
 import { env } from './env.ts';
 import { linkMentorToProjects, schemas } from './forms.ts';
+import { decideMentorRequestAs, pendingMentorRequests } from './mentor-requests.ts';
 import { emailOf, send } from './mail.ts';
 import { addProject, removeProject } from './projects.ts';
 import { approveClaimAs, declineClaimAs, releaseClaimAs } from './claims.ts';
@@ -146,6 +147,25 @@ const queues: Record<string, QueueDef> = {
 				notify(id, (to, name) => send(to, 'mentorApproved', { name }));
 			},
 			reject: (id) => run("UPDATE users SET mentorStatus = 'rejected' WHERE id = ?", id)
+		}
+	},
+	mentorRequests: {
+		build: () => ({
+			title: 'Mentor requests',
+			detailLabel: 'Request',
+			empty: 'No mentor requests waiting.',
+			columns: ['Mentor', 'Project', 'Current mentors', 'Asked'],
+			actions: [{ id: 'approve', label: 'Approve', tone: 'def' }, { id: 'decline', label: 'Decline', tone: 'red' }],
+			items: pendingMentorRequests().map((r) => ({
+				id: String(r.id),
+				link: `https://github.com/${r.login}`,
+				person: { login: r.login, name: r.name },
+				cells: [r.login, r.slug, r.mentors ?? 'none', day(r.createdAt)]
+			}))
+		}),
+		run: {
+			approve: (id, _f, actor) => decideMentorRequestAs(actor ?? 'admin', id, true),
+			decline: (id, _f, actor) => decideMentorRequestAs(actor ?? 'admin', id, false)
 		}
 	},
 	proposals: {

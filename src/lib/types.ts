@@ -71,7 +71,7 @@ export interface PullRequest {
 	updatedAt: string;
 }
 
-export type InboxKind = 'claim' | 'new_issue' | 'pr_review';
+export type InboxKind = 'claim' | 'mentor_request' | 'new_issue' | 'pr_review';
 
 export interface InboxItem {
 	kind: InboxKind;

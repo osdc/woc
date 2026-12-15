@@ -94,6 +94,28 @@ export const templates = {
 			{ button: ['View the project', v.path] }
 		]
 	}),
+	mentorRequested: (v: { name: string; login: string; repo: string }): Mail => ({
+		subject: `@${v.login} wants to co-mentor ${v.repo}`,
+		title: 'A mentor wants to join your project',
+		blocks: [
+			`Hi ${v.name}, @${v.login} is an approved Winter of Code mentor and asked to co-mentor ${v.repo}. If you approve, they can approve claims and review pull requests on it with you.`,
+			{ button: ['Review the request', '/mentor'] },
+			'If you do nothing, an organiser may decide instead.'
+		]
+	}),
+	mentorRequestApproved: (v: { name: string; repo: string; by: string }): Mail => ({
+		subject: `You now co-mentor ${v.repo}`,
+		title: `You are a mentor on ${v.repo}`,
+		blocks: [
+			`Hi ${v.name}, @${v.by} approved your request. Claims and pull requests on ${v.repo} now show up in your mentor inbox.`,
+			{ button: ['Open your inbox', '/mentor'] }
+		]
+	}),
+	mentorRequestDeclined: (v: { name: string; repo: string; by: string }): Mail => ({
+		subject: `Your request to mentor ${v.repo}`,
+		title: 'Request not approved',
+		blocks: [`Hi ${v.name}, @${v.by} did not approve your request to co-mentor ${v.repo}. You can still ask to mentor another project.`, { button: ['Browse projects', '/projects'] }]
+	}),
 	claimApproved: (v: { name: string; repo: string; number: number; mentor: string }): Mail => ({
 		subject: `You are assigned: ${v.repo}#${v.number}`,
 		title: `${v.repo}#${v.number} is yours`,

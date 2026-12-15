@@ -11,8 +11,8 @@
 
 	let { data, form } = $props();
 	const inbox = $derived<InboxItem[]>(data.inbox ?? []);
-	const KIND: Record<InboxKind, string> = { claim: 'Claims', new_issue: 'New issues', pr_review: 'PR reviews' };
-	const VERB: Record<InboxKind, string> = { claim: 'Claim', new_issue: 'New issue', pr_review: 'Review' };
+	const KIND: Record<InboxKind, string> = { claim: 'Claims', mentor_request: 'Mentor requests', new_issue: 'New issues', pr_review: 'PR reviews' };
+	const VERB: Record<InboxKind, string> = { claim: 'Claim', mentor_request: 'Mentor request', new_issue: 'New issue', pr_review: 'Review' };
 	let folder = $state<InboxKind | ''>('');
 	let selKey = $state('');
 	const key = (m: InboxItem) => `${m.kind}:${m.id}`;
@@ -26,7 +26,7 @@
 <div class="wrap app">
 	<h1 class="sr">Mentor inbox</h1>
 	{#if !data.canComment}<Notice>When you approve a claim, Winter of Code assigns the contributor and comments on the GitHub issue from your account. That needs access to your public repositories, which you give once.{#snippet action()}<Button variant="def" href="/login/github?grant=comment&amp;next=/mentor">Give GitHub access</Button>{/snippet}</Notice>{/if}
-	{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else if form?.success}<Notice tone="ok">Done. The contributor sees the update on GitHub and in their dashboard.</Notice>{/if}
+	{#if form?.message}<Notice tone="bad">{form.message}</Notice>{:else if form?.success}<Notice tone="ok">Done. They get an email, and the change shows in their dashboard.</Notice>{/if}
 	<div class="frame mail">
 		<nav class="side" aria-label="Folders">
 			<h4>Mentor</h4>
@@ -47,10 +47,11 @@
 			</TreeView>
 			{#if sel}
 				<article class="prev" aria-live="polite">
-					<div class="row"><Badge tone={sel.kind === 'claim' ? 'mid' : sel.kind === 'pr_review' ? 'sky' : 'mute'}>{VERB[sel.kind]}</Badge><span class="fg2">{sel.from} · {sel.project} · {ago(sel.createdAt)}</span></div>
+					<div class="row"><Badge tone={sel.kind === 'claim' || sel.kind === 'mentor_request' ? 'mid' : sel.kind === 'pr_review' ? 'sky' : 'mute'}>{VERB[sel.kind]}</Badge><span class="fg2">{sel.from} · {sel.project} · {ago(sel.createdAt)}</span></div>
 					<h2>{sel.title}</h2>
 					<div class="quote">
 						{#if sel.kind === 'claim'}{sel.from} asked to work on this issue. Approving posts "Assigned to @{sel.from}" on GitHub.
+						{:else if sel.kind === 'mentor_request'}@{sel.from} is an approved mentor and asked to co-mentor {sel.project}. Approving lets them approve claims and review pull requests here, and emails them.
 						{:else if sel.kind === 'pr_review'}{sel.from} opened a pull request that is waiting for your review.
 						{:else}{sel.from} opened a new issue. Label it easy, medium or hard on GitHub so contributors can claim it.{/if}
 					</div>
@@ -65,6 +66,12 @@
 							<label class="entry" style="flex:1 1 220px;max-width:320px"><span class="fg3">Assign to</span><input name="login" required bind:value={assignTo} list="people" placeholder="github login" autocomplete="off" /></label>
 							<Button>Assign someone else</Button>
 						</form>
+					{:else if sel.kind === 'mentor_request'}
+						<div class="row">
+							<form method="POST" action="?/approveMentor" use:enhance><input type="hidden" name="requestId" value={sel.id} /><Button variant="def">Approve mentor</Button></form>
+							<form method="POST" action="?/declineMentor" use:enhance><input type="hidden" name="requestId" value={sel.id} /><Button variant="red">Decline</Button></form>
+							<Button href={sel.url}>GitHub profile</Button>
+						</div>
 					{:else}
 						<div class="row"><Button variant="def" href={sel.url}>{sel.kind === 'pr_review' ? 'Review on GitHub' : 'Open on GitHub'}</Button></div>
 					{/if}
