@@ -168,6 +168,8 @@ const migrations = [
 	'ALTER TABLE claims ADD COLUMN warnedAt TEXT;',
 	`ALTER TABLE issues ADD COLUMN githubAssignees TEXT NOT NULL DEFAULT '[]';`,
 	`UPDATE issues SET updatedAt = '1970-01-01T00:00:00Z' WHERE curated = 0;
+	DELETE FROM sync_state WHERE key LIKE '%:issues';`,
+	`UPDATE issues SET updatedAt = '2000-01-01T00:00:00Z' WHERE updatedAt < '2000';
 	DELETE FROM sync_state WHERE key LIKE '%:issues';`
 ];
 
