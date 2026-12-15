@@ -5,7 +5,8 @@ process.env.DATABASE_PATH = ':memory:';
 process.env.MAIL_ENABLED = '0';
 const { get, run } = await import('./db.ts');
 const { encrypt } = await import('./auth.ts');
-const { approveClaimAs, retryAssignments } = await import('./claims.ts');
+const { approveClaimAs, commentApprovedClaims, retryAssignments } = await import('./claims.ts');
+const { userByLogin } = await import('./auth.ts');
 
 run("INSERT INTO users (id, githubId, login, accessToken, canComment) VALUES (1, 1, 'mentor', ?, 1), (2, 2, 'kid', NULL, 0)", encrypt('tok'));
 run("INSERT INTO projects (id, owner, repo, status) VALUES (1, 'o', 'r', 'approved')");
@@ -17,6 +18,7 @@ const calls: string[] = [];
 let assignable = false;
 globalThis.fetch = (async (url: string, init: RequestInit) => {
 	calls.push(`${init.method} ${url}`);
+	if (String(url).includes('/comments?')) return Response.json([]);
 	if (String(url).endsWith('/assignees')) return Response.json({ assignees: assignable ? [{ login: 'kid' }] : [] });
 	return Response.json({});
 }) as typeof fetch;
@@ -36,6 +38,27 @@ test('approval stands when GitHub cannot assign, then the sync assigns after a c
 	run("UPDATE issues SET updatedAt = '2999-01-01T00:00:00Z' WHERE id = 1");
 	await retryAssignments();
 	assert.equal(claim().ghAssigned, 1);
+});
+
+test('bulk comment sync posts missing comments and skips an existing comment', async () => {
+	let existing = false;
+	globalThis.fetch = (async (url: string, init: RequestInit) => {
+		calls.push(`${init.method} ${url}`);
+		if (String(url).includes('/comments?')) return Response.json(existing ? [{ body: 'Assigned to @kid for OSDC Winter of Code.' }] : []);
+		if (String(url).endsWith('/assignees')) return Response.json({ assignees: [{ login: 'kid' }] });
+		if (String(url).endsWith('/comments')) {
+			existing = true;
+			return Response.json({});
+		}
+		return Response.json({});
+	}) as typeof fetch;
+	const mentor = userByLogin('mentor')!;
+	calls.length = 0;
+	await commentApprovedClaims(mentor);
+	assert.equal(calls.filter((c) => c.endsWith('/comments')).length, 1);
+	calls.length = 0;
+	await commentApprovedClaims(mentor);
+	assert.equal(calls.filter((c) => c.endsWith('/comments')).length, 0);
 });
 
 test('a GitHub outage does not block approval', async () => {

@@ -1,5 +1,5 @@
 import { canComment, isAdmin } from '#lib/server/auth.ts';
-import { approveClaim, assignApprovedClaims, declineClaim, reassignClaim } from '#lib/server/claims.ts';
+import { approveClaim, assignApprovedClaims, commentApprovedClaims, declineClaim, reassignClaim } from '#lib/server/claims.ts';
 import { all } from '#lib/server/db.ts';
 import { decideMentorRequest } from '#lib/server/mentor-requests.ts';
 import { field, requireMentor, toAction } from '#lib/server/guards.ts';
@@ -73,5 +73,9 @@ export const actions: Actions = {
 	syncAssignments: async (event) => {
 		const mentor = requireMentor(event);
 		return toAction(await assignApprovedClaims(mentor));
+	},
+	syncComments: async (event) => {
+		const mentor = requireMentor(event);
+		return toAction(await commentApprovedClaims(mentor));
 	}
 };

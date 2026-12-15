@@ -38,6 +38,17 @@ export async function gh<T>(
 export const comment = (owner: string, repo: string, number: number, body: string, token: string) =>
 	gh(`/repos/${owner}/${repo}/issues/${number}/comments`, token, { method: 'POST', body: { body } });
 
+export async function hasIssueComment(owner: string, repo: string, number: number, bodies: string | string[], token: string) {
+	const wanted = new Set(Array.isArray(bodies) ? bodies : [bodies]);
+	let path: string | null = `/repos/${owner}/${repo}/issues/${number}/comments?per_page=100`;
+	while (path) {
+		const page: GhResponse<{ body: string | null }[]> = await gh<{ body: string | null }[]>(path, token);
+		if ((page.data ?? []).some((c) => c.body !== null && wanted.has(c.body))) return true;
+		path = page.next;
+	}
+	return false;
+}
+
 type Assignees = { assignees: { login: string }[] };
 
 export const assignIssue = async (owner: string, repo: string, number: number, login: string, token: string) =>

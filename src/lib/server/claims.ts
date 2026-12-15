@@ -2,7 +2,7 @@ import { emailOf, send } from './mail.ts';
 import type { User } from '../types.ts';
 import { commentTokenOf, isAdmin, userByLogin } from './auth.ts';
 import { all, get, run, tx } from './db.ts';
-import { assignIssue, comment, unassignIssue } from './github.ts';
+import { assignIssue, comment, hasIssueComment, unassignIssue } from './github.ts';
 import { activeClaimCount, mentorsProject } from './queries.ts';
 import { claimBlocker } from './rules.ts';
 import { rulesNow } from './settings.ts';
@@ -21,6 +21,7 @@ interface ClaimCtx {
 	projectId: number;
 	claimedBy: string | null;
 	state: string;
+	ghAssigned: number;
 }
 
 const hasApplied = (userId: number) => !!get("SELECT 1 FROM form_submissions WHERE userId = ? AND form = 'contributor'", userId);
@@ -54,7 +55,7 @@ export function claimIssue(user: User, issueId: number): Result {
 
 const loadClaim = (claimId: number) =>
 	get<ClaimCtx>(
-		`SELECT c.id, c.issueId, c.contributor, c.status, i.number, i.claimedBy, i.state, p.owner, p.repo, p.id AS projectId
+		`SELECT c.id, c.issueId, c.contributor, c.status, c.ghAssigned, i.number, i.claimedBy, i.state, p.owner, p.repo, p.id AS projectId
 		FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId WHERE c.id = ?`,
 		claimId
 	);
@@ -98,18 +99,36 @@ async function syncAssignee(c: ClaimCtx, login: string, token: string | null): P
 	return ok;
 }
 
+const assignmentComment = (verb: string, login: string, assigned: boolean) =>
+	`${verb} to @${login} for OSDC Winter of Code.${assigned ? '' : ` @${login}, please leave a comment on this issue so GitHub lets us assign it to you.`}`;
+
+async function commentOnce(c: ClaimCtx, login: string, token: string, assigned: boolean) {
+	const body = assignmentComment('Assigned', login, assigned);
+	const bodies = ['Assigned', 'Reassigned'].flatMap((verb) => [assignmentComment(verb, login, assigned), assignmentComment(verb, login, !assigned)]);
+	if (await hasIssueComment(c.owner, c.repo, c.number, bodies, token)) return false;
+	await comment(c.owner, c.repo, c.number, body, token);
+	return true;
+}
+
 async function publish(c: ClaimCtx, login: string, actorToken: string | null, verb: string, previous: string | null = null) {
 	const token = projectToken(c.projectId, actorToken);
 	if (token && previous) await unassignIssue(c.owner, c.repo, c.number, previous, token).catch((e) => warn(c, e));
 	const ok = await syncAssignee(c, login, token);
 	if (!token) return;
-	const ask = ok ? '' : ` @${login}, please leave a comment on this issue so GitHub lets us assign it to you.`;
-	await comment(c.owner, c.repo, c.number, `${verb} to @${login} for OSDC Winter of Code.${ask}`, token).catch((e) => warn(c, e));
+	const body = assignmentComment(verb, login, ok);
+	const alternate = assignmentComment(verb, login, !ok);
+	try {
+		if (!(await hasIssueComment(c.owner, c.repo, c.number, [body, alternate], token))) await comment(c.owner, c.repo, c.number, body, token);
+	} catch (e) {
+		warn(c, e);
+	}
 }
 
-const UNASSIGNED_SQL = `SELECT c.id, c.issueId, c.contributor, c.status, i.number, i.claimedBy, i.state, p.owner, p.repo, p.id AS projectId
+const APPROVED_SQL = `SELECT c.id, c.issueId, c.contributor, c.status, c.ghAssigned, i.number, i.claimedBy, i.state, p.owner, p.repo, p.id AS projectId
 	FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId
-	WHERE c.status = 'approved' AND c.ghAssigned = 0 AND p.status = 'approved' AND i.state = 'open'`;
+	WHERE c.status = 'approved' AND p.status = 'approved'`;
+
+const UNASSIGNED_SQL = `${APPROVED_SQL} AND c.ghAssigned = 0 AND i.state = 'open'`;
 
 async function retry(claims: ClaimCtx[], first: string | null = null) {
 	const tokens = new Map<number, string | null>();
@@ -193,6 +212,28 @@ export async function assignApprovedClaims(mentor: User): Promise<Result> {
 	return waiting.length
 		? fail(400, `Assigned ${assigned} on GitHub. Still waiting for a comment on the issue from: ${waiting.join(', ')}.`)
 		: { ok: true };
+}
+
+export async function commentApprovedClaims(mentor: User): Promise<Result> {
+	const claims = all<ClaimCtx>(APPROVED_SQL).filter((c) => isAdmin(mentor) || mentorsProject(mentor.login, c.projectId));
+	let posted = 0;
+	let skipped = 0;
+	const errors: string[] = [];
+	for (const c of claims) {
+		const token = projectToken(c.projectId, commentTokenOf(mentor.id));
+		if (!token) {
+			errors.push(`@${c.contributor} on ${c.owner}/${c.repo}#${c.number}: no GitHub comment access`);
+			continue;
+		}
+		try {
+			if (await commentOnce(c, c.contributor, token, c.ghAssigned === 1)) posted++;
+			else skipped++;
+		} catch (e) {
+			errors.push(`@${c.contributor} on ${c.owner}/${c.repo}#${c.number}: ${(e as Error).message}`);
+		}
+	}
+	if (errors.length) return fail(502, `Posted ${posted} comment${posted === 1 ? '' : 's'}; ${skipped} already existed. ${errors.join('; ')}`);
+	return { ok: true };
 }
 
 export function declineClaimAs(login: string, claimId: number): Result {

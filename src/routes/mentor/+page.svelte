@@ -84,8 +84,11 @@
 
 	<Frame title="Approved claims" extra={String(data.approvedClaims?.length ?? 0)}>
 		<div class="status">
-			<span>Backfill GitHub assignments for claims approved earlier.</span>
-			<form method="POST" action="?/syncAssignments" use:enhance><Button size="sm" variant="def">Sync GitHub assignments</Button></form>
+			<span>Backfill GitHub updates for claims approved earlier. Existing comments are skipped.</span>
+			<div class="row">
+				<form method="POST" action="?/syncAssignments" use:enhance><Button size="sm" variant="def">Sync assignments</Button></form>
+				<form method="POST" action="?/syncComments" use:enhance><Button size="sm">Sync comments</Button></form>
+			</div>
 		</div>
 		<TreeView label="Approved claims" rows={data.approvedClaims ?? []} empty="No claims approved yet." cols={['Issue', 'Contributor', 'GitHub', { label: 'Project', hide: true }, { label: 'Approved', hide: true }, { label: 'Open', sr: true }]}>
 			{#snippet row(c)}
