@@ -1,14 +1,15 @@
 import { emailOf, send } from './mail.ts';
 import type { User } from '../types.ts';
 import { commentTokenOf, isAdmin, userByLogin } from './auth.ts';
-import { get, run, tx } from './db.ts';
+import { all, get, run, tx } from './db.ts';
 import { assignIssue, comment } from './github.ts';
 import { activeClaimCount, mentorsProject } from './queries.ts';
 import { claimBlocker } from './rules.ts';
 import { rulesNow } from './settings.ts';
 
 type Result = { ok: true } | { ok: false; status: number; message: string };
-const fail = (status: number, message: string): Result => ({ ok: false, status, message });
+type Failure = Extract<Result, { ok: false }>;
+const fail = (status: number, message: string): Failure => ({ ok: false, status, message });
 
 interface ClaimCtx {
 	id: number;
@@ -66,10 +67,21 @@ function loadForMentor(mentor: User, claimId: number): ClaimCtx | Result {
 	return c;
 }
 
-async function announce(token: string | null, c: ClaimCtx, login: string, text: string): Promise<Result | null> {
+async function assignOnGithub(token: string | null, c: ClaimCtx, login: string): Promise<Failure | null> {
 	if (!token) return null;
 	try {
 		await assignIssue(c.owner, c.repo, c.number, login, token);
+		return null;
+	} catch (e) {
+		return fail(502, `Could not update the GitHub issue: ${(e as Error).message}`);
+	}
+}
+
+async function announce(token: string | null, c: ClaimCtx, login: string, text: string): Promise<Result | null> {
+	const assigned = await assignOnGithub(token, c, login);
+	if (assigned) return assigned;
+	if (!token) return null;
+	try {
 		await comment(c.owner, c.repo, c.number, text, token);
 		return null;
 	} catch (e) {
@@ -138,6 +150,29 @@ export function declineClaim(mentor: User, claimId: number): Result {
 export async function approveClaimAs(login: string, claimId: number): Promise<Result> {
 	const c = loadClaim(claimId);
 	return c ? approve(c, login, tokenOfLogin(login)) : fail(404, 'Claim not found.');
+}
+
+export async function assignApprovedClaims(mentor: User): Promise<Result> {
+	const token = commentTokenOf(mentor.id);
+	if (!token) return fail(403, 'Give GitHub access before syncing issue assignments.');
+	const claims = all<ClaimCtx>(
+		`SELECT c.id, c.issueId, c.contributor, c.status, i.number, i.claimedBy, i.state,
+			p.owner, p.repo, p.id AS projectId
+		FROM claims c
+		JOIN issues i ON i.id = c.issueId
+		JOIN projects p ON p.id = i.projectId
+		WHERE c.status = 'approved' AND p.status = 'approved'`
+	).filter((c) => isAdmin(mentor) || mentorsProject(mentor.login, c.projectId));
+	let assigned = 0;
+	const errors: string[] = [];
+	for (const c of claims) {
+		const err = await assignOnGithub(token, c, c.contributor);
+		if (err) errors.push(`@${c.contributor} on ${c.owner}/${c.repo}#${c.number}: ${err.message}`);
+		else assigned++;
+	}
+	return errors.length
+		? fail(502, `Assigned ${assigned} existing claim${assigned === 1 ? '' : 's'}, but ${errors.join('; ')}`)
+		: { ok: true };
 }
 
 export function declineClaimAs(login: string, claimId: number): Result {

@@ -76,6 +76,10 @@
 	<datalist id="people">{#each data.contributors ?? [] as c}<option value={c.login}></option>{/each}</datalist>
 
 	<Frame title="Approved claims" extra={String(data.approvedClaims?.length ?? 0)}>
+		<div class="status">
+			<span>Backfill GitHub assignments for claims approved earlier.</span>
+			<form method="POST" action="?/syncAssignments" use:enhance><Button size="sm" variant="def">Sync GitHub assignments</Button></form>
+		</div>
 		<TreeView label="Approved claims" rows={data.approvedClaims ?? []} empty="No claims approved yet." cols={['Issue', 'Contributor', { label: 'Project', hide: true }, { label: 'Approved', hide: true }, { label: 'Open', sr: true }]}>
 			{#snippet row(c)}
 				<tr>
