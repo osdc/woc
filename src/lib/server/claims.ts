@@ -289,3 +289,21 @@ function release(claimId: number, contributor?: string): Result {
 
 export const releaseClaim = (user: User, claimId: number) => release(claimId, user.login);
 export const releaseClaimAs = (claimId: number) => release(claimId);
+
+export function adoptGithubAssignees(projectId: number) {
+	const rows = all<{ issueId: number; login: string; pending: number | null }>(
+		`SELECT i.id AS issueId, u.login,
+			(SELECT c.id FROM claims c WHERE c.issueId = i.id AND c.contributor = u.login AND c.status = 'pending') AS pending
+		FROM issues i, json_each(i.githubAssignees) a JOIN users u ON u.login = a.value COLLATE NOCASE
+		WHERE i.projectId = ? AND i.state = 'open' AND i.claimedBy IS NULL AND u.blocked = 0
+			AND EXISTS (SELECT 1 FROM form_submissions f WHERE f.userId = u.id AND f.form = 'contributor')
+		ORDER BY i.id, a.key`,
+		projectId
+	);
+	const seen = new Set<number>();
+	for (const r of rows.filter((r) => !seen.has(r.issueId) && seen.add(r.issueId))) {
+		assignTx({ issueId: r.issueId } as ClaimCtx, 'github', r.login, r.pending);
+		run("UPDATE claims SET ghAssigned = 1 WHERE issueId = ? AND status = 'approved'", r.issueId);
+	}
+	return seen.size;
+}

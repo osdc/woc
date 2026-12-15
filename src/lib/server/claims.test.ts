@@ -68,3 +68,19 @@ test('a GitHub outage does not block approval', async () => {
 	assert.deepEqual(await approveClaimAs('admin', 2), { ok: true });
 	assert.equal(get<{ status: string }>('SELECT status FROM claims WHERE id = 2')!.status, 'approved');
 });
+
+test('GitHub assignees who registered become approved claims, others stay assigned on GitHub only', async () => {
+	const { adoptGithubAssignees } = await import('./claims.ts');
+	run("INSERT INTO users (id, githubId, login) VALUES (10, 10, 'gh1'), (11, 11, 'stranger')");
+	run("INSERT INTO form_submissions (userId, form, answers) VALUES (10, 'contributor', '{}')");
+	run(`INSERT INTO issues (id, projectId, number, title, url, state, author, createdAt, updatedAt, githubAssignees) VALUES
+		(20, 1, 20, 't', 'u', 'open', 'o', '2026-12-01', '2026-12-01', '["stranger","GH1"]'),
+		(21, 1, 21, 't', 'u', 'open', 'o', '2026-12-01', '2026-12-01', '["stranger"]')`);
+	run("INSERT INTO claims (issueId, contributor) VALUES (20, 'gh1'), (20, 'kid')");
+	assert.equal(adoptGithubAssignees(1), 1);
+	assert.equal(get<{ claimedBy: string }>('SELECT claimedBy FROM issues WHERE id = 20')!.claimedBy, 'gh1');
+	assert.equal(get<{ claimedBy: string | null }>('SELECT claimedBy FROM issues WHERE id = 21')!.claimedBy, null);
+	const rows = get<{ s: string }>("SELECT group_concat(contributor || ':' || status || ':' || ghAssigned, ',') s FROM (SELECT * FROM claims WHERE issueId = 20 ORDER BY id)")!.s;
+	assert.equal(rows, 'gh1:approved:1,kid:declined:0');
+	assert.equal(adoptGithubAssignees(1), 0);
+});

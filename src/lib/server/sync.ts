@@ -1,4 +1,4 @@
-import { retryAssignments } from './claims.ts';
+import { adoptGithubAssignees, retryAssignments } from './claims.ts';
 import { season } from '../season.ts';
 import { all, get, run, tx } from './db.ts';
 import { env } from './env.ts';
@@ -102,6 +102,7 @@ async function syncRepo(p: Proj) {
 				);
 			}
 		});
+	adoptGithubAssignees(p.id);
 
 	const cutoff = latest('pull_requests', p.id) ?? new Date(Date.parse(season.applyOpens) - 30 * 86400000).toISOString();
 	const pulls = await fetchPages<GhPull>(
