@@ -166,7 +166,9 @@ const migrations = [
 	);
 	CREATE INDEX mentor_requests_project ON mentor_requests (projectId, status);`,
 	'ALTER TABLE claims ADD COLUMN warnedAt TEXT;',
-	`ALTER TABLE issues ADD COLUMN githubAssignees TEXT NOT NULL DEFAULT '[]';`
+	`ALTER TABLE issues ADD COLUMN githubAssignees TEXT NOT NULL DEFAULT '[]';`,
+	`UPDATE issues SET updatedAt = '1970-01-01T00:00:00Z' WHERE curated = 0;
+	DELETE FROM sync_state WHERE key LIKE '%:issues';`
 ];
 
 if (env.databasePath !== ':memory:') mkdirSync(dirname(env.databasePath), { recursive: true });
