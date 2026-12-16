@@ -1,6 +1,6 @@
 import type { Cell, Form, Queue, Result, Stat, TableData } from '../admin-contract.ts';
 import { all, db, get, run, tx } from './db.ts';
-import { reassignClaimAs } from './claims.ts';
+import { recoverReleasedClaimAs, reassignClaimAs } from './claims.ts';
 import { isEmail, send } from './mail.ts';
 import { MAIL_LOG, mailForm } from './mailer.ts';
 import { leaderboard, rescoreAll } from './queries.ts';
@@ -40,6 +40,13 @@ type Active = { id: number; contributor: string; mentor: string | null; decidedA
 const ACTIVE = `SELECT c.id, c.contributor, c.mentor, c.decidedAt, i.number, i.title, i.url, p.owner || '/' || p.repo AS repo
 	FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId AND p.status = 'approved'
 	WHERE c.status = 'approved'`;
+type Released = { id: number; contributor: string; number: number; title: string; url: string; repo: string; state: string };
+const RELEASED = `SELECT c.id, c.contributor, i.number, i.title, i.url, i.state, p.owner || '/' || p.repo AS repo
+	FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId AND p.status = 'approved'
+	WHERE c.status = 'released' AND (i.state = 'closed' OR EXISTS (
+		SELECT 1 FROM pull_requests pr
+		WHERE pr.projectId = i.projectId AND pr.linkedIssue = i.number AND lower(pr.author) = lower(c.contributor) AND pr.state = 'merged'
+	))`;
 
 export const toolQueues: Record<string, QueueDef> = {
 	claims: {
@@ -56,6 +63,23 @@ export const toolQueues: Record<string, QueueDef> = {
 		}),
 		run: {
 			reassign: (id, f, actor) => (get(`${ACTIVE} AND c.id = ?`, id) ? reassignClaimAs(actor, id, f.to ?? '') : 'That claim is no longer active.')
+		}
+	},
+	released: {
+		build: () => ({
+			title: 'Released claims with completed work',
+			empty: 'No released completed claims to recover.',
+			columns: ['Issue', 'Contributor', 'Completion'],
+			actions: [{ id: 'recover', label: 'Recover points', tone: 'def', confirm: 'Restore this claim and recover the contributor’s points?' }],
+			items: all<Released>(`${RELEASED} ORDER BY c.id DESC`).map((c) => ({
+				id: String(c.id),
+				person: { login: c.contributor },
+				link: c.url,
+				cells: [`${c.repo}#${c.number} ${c.title}`, c.contributor, c.state === 'closed' ? 'Issue closed' : 'PR merged']
+			}))
+		}),
+		run: {
+			recover: (id, _f, actor) => (get(`${RELEASED} AND c.id = ?`, id) ? recoverReleasedClaimAs(actor, id) : 'That released claim is not recoverable.')
 		}
 	},
 	blocked: {

@@ -3,7 +3,7 @@ import type { User } from '../types.ts';
 import { commentTokenOf, isAdmin, userByLogin } from './auth.ts';
 import { all, get, run, tx } from './db.ts';
 import { assignIssue, comment, hasIssueComment, unassignIssue } from './github.ts';
-import { activeClaimCount, mentorsProject } from './queries.ts';
+import { activeClaimCount, mentorsProject, rescore } from './queries.ts';
 import { claimBlocker } from './rules.ts';
 import { rulesNow } from './settings.ts';
 
@@ -289,6 +289,40 @@ function release(claimId: number, contributor?: string): Result {
 
 export const releaseClaim = (user: User, claimId: number) => release(claimId, user.login);
 export const releaseClaimAs = (claimId: number) => release(claimId);
+
+export function recoverReleasedClaimAs(actor: string, claimId: number): Result {
+	const c = get<{ issueId: number; contributor: string; mentor: string | null; projectId: number; number: number; state: string; claimedBy: string | null }>(
+		`SELECT c.issueId, c.contributor, c.mentor, i.projectId, i.number, i.state, i.claimedBy
+		FROM claims c JOIN issues i ON i.id = c.issueId
+		WHERE c.id = ? AND c.status = 'released'`,
+		claimId
+	);
+	if (!c) return fail(404, 'Released claim not found.');
+	if (
+		c.state !== 'closed' &&
+		!get(
+			`SELECT 1 FROM pull_requests
+			WHERE projectId = ? AND linkedIssue = ? AND author = ? COLLATE NOCASE AND state = 'merged'`,
+			c.projectId,
+			c.number,
+			c.contributor
+		)
+	)
+		return fail(400, 'This claim has no completed issue or merged pull request to recover.');
+	if (c.claimedBy && c.claimedBy.toLowerCase() !== c.contributor.toLowerCase()) return fail(400, 'This issue is assigned to someone else.');
+	if (get("SELECT 1 FROM claims WHERE issueId = ? AND status = 'approved'", c.issueId)) return fail(400, 'This issue already has another approved claim.');
+	if (get('SELECT 1 FROM users WHERE login = ? COLLATE NOCASE AND blocked = 1', c.contributor)) return fail(400, `@${c.contributor} is blocked.`);
+	tx(() => {
+		run(
+			"UPDATE claims SET status = 'approved', mentor = coalesce(mentor, ?), decidedAt = strftime('%Y-%m-%dT%H:%M:%fZ'), ghAssigned = 0 WHERE id = ?",
+			actor,
+			claimId
+		);
+		run('UPDATE issues SET claimedBy = ? WHERE id = ?', c.contributor, c.issueId);
+	});
+	rescore(c.projectId);
+	return { ok: true };
+}
 
 export function adoptGithubAssignees(projectId: number) {
 	const rows = all<{ issueId: number; login: string; pending: number | null }>(

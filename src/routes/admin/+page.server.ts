@@ -6,6 +6,7 @@ import { linkMentorToProjects } from '#lib/server/forms.ts';
 import { field, requireAdmin } from '#lib/server/guards.ts';
 import { addProject, removeProject } from '#lib/server/projects.ts';
 import { projects } from '#lib/server/queries.ts';
+import { recoverReleasedClaimAs } from '#lib/server/claims.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => {
@@ -24,6 +25,15 @@ export const load: PageServerLoad = (event) => {
 		pendingMentors: usersWhere("u.mentorStatus = 'pending'"),
 		pendingProjects: projects("p.status = 'proposed'"),
 		liveProjects: projects("p.status = 'approved'"),
+		releasedClaims: all<{ id: number; contributor: string; repo: string; number: number; title: string; state: string }>(
+			`SELECT c.id, c.contributor, p.owner || '/' || p.repo AS repo, i.number, i.title, i.state
+			FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId AND p.status = 'approved'
+			WHERE c.status = 'released' AND (i.state = 'closed' OR EXISTS (
+				SELECT 1 FROM pull_requests pr
+				WHERE pr.projectId = i.projectId AND pr.linkedIssue = i.number
+					AND lower(pr.author) = lower(c.contributor) AND pr.state = 'merged'
+			)) ORDER BY c.id DESC`
+		),
 		counts: Object.fromEntries(counts.map((r) => [r.k, r.n]))
 	};
 };
@@ -55,6 +65,13 @@ export const actions: Actions = {
 		if (p?.proposedBy) notify(p.proposedBy, (to, name) => send(to, 'projectListed', { name, repo: `${p.owner}/${p.repo}`, path: `/projects/${p.owner}/${p.repo}` }));
 	}),
 	rejectProject: act(removeProject),
+	recoverClaim: async (event) => {
+		requireAdmin(event);
+		const id = Number((await field(event.request, 'id'))[0]);
+		if (!Number.isInteger(id) || id <= 0) return fail(400, { message: 'Missing id.' });
+		const result = recoverReleasedClaimAs('admin', id);
+		return result.ok ? { success: true } : fail(result.status, { message: result.message });
+	},
 	addProject: async (event) => {
 		requireAdmin(event);
 		const [slug, difficulty, tagline, stack] = await field(event.request, 'slug', 'difficulty', 'tagline', 'stack');

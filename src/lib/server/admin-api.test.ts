@@ -87,6 +87,22 @@ test('approved claims with no PR after the idle limit show up and can be release
 	assert.equal(get<{ status: string }>('SELECT status FROM claims WHERE id = ?', cid)!.status, 'released');
 });
 
+test('admins can recover points from a released completed claim', async () => {
+	const { run, get } = await import('./db.ts');
+	const { leaderboard } = await import('./queries.ts');
+	const { pid, issue } = await setup();
+	const iid = issue(8, 'hard');
+	run("INSERT INTO users (githubId, login) VALUES (40, 'dev')");
+	run("INSERT INTO claims (issueId, contributor, status) VALUES (?, 'dev', 'released')", iid);
+	const claim = get<{ id: number }>('SELECT id FROM claims WHERE issueId = ?', iid)!.id;
+	run("UPDATE issues SET state = 'closed' WHERE id = ?", iid);
+	assert.ok(manifest().queues.find((q) => q.id === 'released')!.items.some((i) => i.id === String(claim)));
+	assert.deepEqual(await queueAction('released', 'recover', claim, {}, 'admin'), { ok: true });
+	assert.equal(get<{ status: string }>('SELECT status FROM claims WHERE id = ?', claim)!.status, 'approved');
+	assert.equal(get<{ claimedBy: string }>('SELECT claimedBy FROM issues WHERE id = ?', iid)!.claimedBy, 'dev');
+	assert.equal(leaderboard().find((r) => r.login === 'dev')!.points, 50);
+});
+
 test('linking an issue to a zero-point merged PR rescores it and checks the project', async () => {
 	const { run, get } = await import('./db.ts');
 	const { pid, issue } = await setup();

@@ -48,6 +48,18 @@
 			{#snippet row(p)}<tr><td><a class="pcell" href="https://github.com/{p.owner}/{p.repo}"><b>{p.owner}/{p.repo}</b><small>{p.tagline}</small></a></td><td class="hm">{p.language}</td><td class="hm"><Badge difficulty={p.difficulty} /></td><td class="num"><form method="POST" action="?/rejectProject" use:enhance><input type="hidden" name="id" value={p.id} /><Button size="sm" variant="red" aria-label="Remove {p.owner}/{p.repo}">Remove</Button></form></td></tr>{/snippet}
 		</TreeView>
 	</Frame>
+	<Frame title="Recover released points" extra="{data.releasedClaims.length} available">
+		<TreeView label="Recover released points" rows={data.releasedClaims} empty="No released completed claims to recover." cols={['Issue', 'Contributor', 'Completion', { label: 'Action', sr: true }]}>
+			{#snippet row(c)}
+				<tr>
+					<td>{c.repo}#{c.number} {c.title}</td>
+					<td>{c.contributor}</td>
+					<td>{c.state === 'closed' ? 'Issue closed' : 'PR merged'}</td>
+					<td class="num"><form method="POST" action="?/recoverClaim" use:enhance><input type="hidden" name="id" value={c.id} /><Button size="sm" variant="def" aria-label="Recover points for {c.contributor} on {c.repo} issue {c.number}">Recover points</Button></form></td>
+				</tr>
+			{/snippet}
+		</TreeView>
+	</Frame>
 	<Frame title="Export">
 		<div class="fb row">{#each exports as e}<Button href="/admin/export/{e}.csv" download>{e}.csv</Button>{/each}</div>
 	</Frame>
