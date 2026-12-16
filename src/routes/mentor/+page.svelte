@@ -117,9 +117,9 @@
 		</TreeView>
 	</Frame>
 
-	<Frame title="Open pull requests" extra="{data.prs?.length ?? 0} open">
-		<TreeView label="Open pull requests" rows={data.prs ?? []} empty="No open pull requests." cols={['Pull request', 'Author', 'Review']}>
-			{#snippet row(p)}<tr><td><a href={p.url}>#{p.number} {p.title}</a></td><td><span class="row"><Avatar login={p.author} />{p.author}</span></td><td><Badge tone={p.reviewState === 'approved' ? 'ok' : p.reviewState === 'changes_requested' ? 'mid' : 'mute'}>{p.reviewState === 'none' ? 'Needs review' : p.reviewState.replace('_', ' ')}</Badge></td></tr>{/snippet}
+	<Frame title="Pull requests" extra={String(data.prs?.length ?? 0)}>
+		<TreeView label="Pull requests" rows={data.prs ?? []} empty="No pull requests yet." cols={['Pull request', 'Author', 'Status', { label: 'Points', num: true }]}>
+			{#snippet row(p)}<tr><td><a href={p.url}>#{p.number} {p.title}</a></td><td><span class="row"><Avatar login={p.author} />{p.author}</span></td><td>{#if p.state === 'merged'}<Badge tone="ok">Merged</Badge>{:else}<Badge tone={p.reviewState === 'approved' ? 'ok' : p.reviewState === 'changes_requested' ? 'mid' : 'mute'}>{p.reviewState === 'none' ? 'Needs review' : p.reviewState.replace('_', ' ')}</Badge>{/if}</td><td class="num">{p.points}</td></tr>{/snippet}
 		</TreeView>
 	</Frame>
 </div>

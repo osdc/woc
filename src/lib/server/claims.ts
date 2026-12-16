@@ -174,6 +174,7 @@ function assignTx(c: ClaimCtx, mentor: string, login: string, claimId: number | 
 			);
 		run('UPDATE issues SET claimedBy = ? WHERE id = ?', login, c.issueId);
 	});
+	rescore(c.projectId);
 }
 
 async function approve(c: ClaimCtx, mentor: string, token: string | null): Promise<Result> {
@@ -273,8 +274,10 @@ async function unassignReleased(claimId: number) {
 }
 
 function release(claimId: number, contributor?: string): Result {
-	const c = get<{ issueId: number; status: string; contributor: string }>(
-		'SELECT issueId, status, contributor FROM claims WHERE id = ? AND contributor = coalesce(?, contributor)',
+	const c = get<{ issueId: number; projectId: number; status: string; contributor: string }>(
+		`SELECT c.issueId, i.projectId, c.status, c.contributor
+		FROM claims c JOIN issues i ON i.id = c.issueId
+		WHERE c.id = ? AND c.contributor = coalesce(?, c.contributor)`,
 		claimId,
 		contributor ?? null
 	);
@@ -283,6 +286,7 @@ function release(claimId: number, contributor?: string): Result {
 		run("UPDATE claims SET status = 'released', decidedAt = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE id = ?", claimId);
 		if (c.status === 'approved') run('UPDATE issues SET claimedBy = NULL WHERE id = ? AND claimedBy = ?', c.issueId, c.contributor);
 	});
+	if (c.status === 'approved') rescore(c.projectId);
 	if (c.status === 'approved') void unassignReleased(claimId);
 	return { ok: true };
 }
@@ -325,8 +329,8 @@ export function recoverReleasedClaimAs(actor: string, claimId: number): Result {
 }
 
 export function adoptGithubAssignees(projectId: number) {
-	const rows = all<{ issueId: number; login: string; pending: number | null }>(
-		`SELECT i.id AS issueId, u.login,
+	const rows = all<{ issueId: number; projectId: number; login: string; pending: number | null }>(
+		`SELECT i.id AS issueId, i.projectId, u.login,
 			(SELECT c.id FROM claims c WHERE c.issueId = i.id AND c.contributor = u.login AND c.status = 'pending') AS pending
 		FROM issues i, json_each(i.githubAssignees) a JOIN users u ON u.login = a.value COLLATE NOCASE
 		WHERE i.projectId = ? AND i.state = 'open' AND i.claimedBy IS NULL AND u.blocked = 0
@@ -336,7 +340,7 @@ export function adoptGithubAssignees(projectId: number) {
 	);
 	const seen = new Set<number>();
 	for (const r of rows.filter((r) => !seen.has(r.issueId) && seen.add(r.issueId))) {
-		assignTx({ issueId: r.issueId } as ClaimCtx, 'github', r.login, r.pending);
+		assignTx({ issueId: r.issueId, projectId: r.projectId } as ClaimCtx, 'github', r.login, r.pending);
 		run("UPDATE claims SET ghAssigned = 1 WHERE issueId = ? AND status = 'approved'", r.issueId);
 	}
 	return seen.size;

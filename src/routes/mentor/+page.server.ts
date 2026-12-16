@@ -39,7 +39,7 @@ export const load: PageServerLoad = (event) => {
 		everything,
 		inbox: inbox(ids),
 		approvedClaims,
-		prs: pulls(`state = 'open' AND projectId IN (${inList})`),
+		prs: pulls(`state IN ('open', 'merged') AND projectId IN (${inList})`),
 		contributors: logins.map(({ login }) => ({
 			login,
 			avatarUrl: avatarOf(login),

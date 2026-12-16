@@ -102,6 +102,9 @@ async function syncRepo(p: Proj) {
 				);
 			}
 		});
+	// Issue difficulty comes from GitHub labels. Recalculate stored PR points as
+	// soon as those labels change, even when the pull request endpoint is cached.
+	rescore(p.id);
 	adoptGithubAssignees(p.id);
 
 	const cutoff = latest('pull_requests', p.id) ?? new Date(Date.parse(season.applyOpens) - 30 * 86400000).toISOString();

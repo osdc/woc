@@ -130,6 +130,20 @@ test('only the claimant scores, once per issue', () => {
 	assert.deepEqual([s.get(1), s.get(2), s.get(3)], [0, 25, 0]);
 });
 
+test('rescoring a claim after its difficulty changes updates stored PR points', async () => {
+	const { run, get } = await import('./db.ts');
+	const { rescore } = await import('./queries.ts');
+	run("INSERT INTO projects (id, owner, repo, status) VALUES (20, 'o', 'difficulty-change', 'approved')");
+	run("INSERT INTO issues (id, projectId, number, title, url, state, difficulty, author, claimedBy, createdAt, updatedAt) VALUES (20, 20, 1, 't', 'u', 'open', 'easy', 'm', 'dev', '2026-12-20', '2026-12-20')");
+	run("INSERT INTO claims (issueId, contributor, status) VALUES (20, 'dev', 'approved')");
+	run("INSERT INTO pull_requests (id, projectId, number, title, url, author, state, linkedIssue, points, mergedAt, createdAt, updatedAt) VALUES (20, 20, 1, 'p', 'u', 'dev', 'merged', 1, 10, '2026-12-25', '2026-12-20', '2026-12-25')");
+	rescore(20);
+	assert.equal(get<{ points: number }>('SELECT points FROM pull_requests WHERE id = 20')!.points, 10);
+	run("UPDATE issues SET difficulty = 'hard' WHERE id = 20");
+	rescore(20);
+	assert.equal(get<{ points: number }>('SELECT points FROM pull_requests WHERE id = 20')!.points, 50);
+});
+
 test('"something else" answers pass only when the question allows them', () => {
 	const multi: Question = { id: 'l', type: 'multi', label: 'l', options: ['C'], other: true };
 	assert.equal(questionError(multi, ['C', 'Nim']), null);
