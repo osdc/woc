@@ -1,0 +1,1 @@
+import{A as e,H as t,M as n,S as r,T as i,Z as a,h as o,it as s,l as c,st as l,t as u,z as d}from"./CVs2tmhh.js";var f=n(`<div><p><!></p><!></div>`);function p(n,p){let m=u(p,`tone`,3,`info`);var h=f(),g=d(h),_=d(g);i(_,()=>p.children),l(g);var v=t(g);i(v,()=>p.action??s),l(h),a(()=>{o(h,1,r([`ib`,m()])),c(h,`role`,m()===`bad`?`alert`:`status`)}),e(n,h)}export{p as t};

@@ -1,0 +1,172 @@
+{
+	"id": "contributor",
+	"title": "Contribute this winter",
+	"intro": "15 Dec to 1 Jan. Real repos, real code review. Answers save as you go.",
+	"questions": [
+		{
+			"id": "fullName",
+			"type": "short",
+			"label": "Full name",
+			"help": "For certificates.",
+			"required": true,
+			"max": 80
+		},
+		{
+			"id": "email",
+			"type": "email",
+			"label": "Email",
+			"required": true
+		},
+		{
+			"id": "year",
+			"type": "choice",
+			"label": "Year",
+			"required": true,
+			"options": [
+				"1st year",
+				"2nd year",
+				"3rd year",
+				"4th year",
+				"Postgraduate"
+			],
+			"other": true
+		},
+		{
+			"id": "branch",
+			"type": "choice",
+			"label": "Branch",
+			"required": true,
+			"options": [
+				"CSE",
+				"IT",
+				"ECE",
+				"Biotechnology"
+			],
+			"other": true
+		},
+		{
+			"id": "languages",
+			"type": "multi",
+			"label": "Languages you can code in",
+			"help": "Only ones you can debug without a tutorial.",
+			"required": true,
+			"options": [
+				"C",
+				"C++",
+				"C#",
+				"Python",
+				"JavaScript",
+				"TypeScript",
+				"Go",
+				"Rust",
+				"Java",
+				"Kotlin",
+				"Swift",
+				"Dart",
+				"PHP",
+				"Ruby",
+				"Elixir",
+				"Haskell",
+				"Zig",
+				"Lua",
+				"SQL",
+				"HTML/CSS",
+				"Shell",
+				"None yet"
+			],
+			"other": true
+		},
+		{
+			"id": "areas",
+			"type": "multi",
+			"label": "What you want to work on",
+			"required": true,
+			"options": [
+				"Frontend",
+				"Backend",
+				"Mobile",
+				"Systems and compilers",
+				"CLI tools",
+				"Databases",
+				"DevOps and CI",
+				"WebAssembly",
+				"Machine learning",
+				"Security",
+				"Embedded",
+				"Game dev",
+				"Documentation",
+				"Design and UX"
+			],
+			"other": true
+		},
+		{
+			"id": "git",
+			"type": "scale",
+			"label": "Git and pull requests",
+			"help": "1 = never made a PR. 5 = rebase without thinking.",
+			"required": true,
+			"max": 5
+		},
+		{
+			"id": "goal",
+			"type": "choice",
+			"label": "This winter",
+			"required": true,
+			"options": [
+				"Ship things I can already do",
+				"Level up: give me harder work"
+			]
+		},
+		{
+			"id": "learn",
+			"type": "long",
+			"label": "What do you want to learn?",
+			"help": "Be specific: \"write a parser in Rust\", not \"learn Rust\".",
+			"required": true,
+			"max": 1200
+		},
+		{
+			"id": "priorWork",
+			"type": "long",
+			"label": "Past work",
+			"help": "Links, one per line. Blank is fine.",
+			"max": 2000
+		},
+		{
+			"id": "github",
+			"type": "url",
+			"label": "Link to your best code",
+			"help": "Optional."
+		},
+		{
+			"id": "hours",
+			"type": "choice",
+			"label": "Hours per week",
+			"help": "Exams count. Be honest.",
+			"required": true,
+			"options": [
+				"Under 5",
+				"5 to 10",
+				"10 to 20",
+				"More than 20"
+			]
+		},
+		{
+			"id": "projects",
+			"type": "multi",
+			"label": "Projects you like",
+			"help": "Up to 3.",
+			"required": true,
+			"max": 3,
+			"options": [
+				"Not sure yet"
+			]
+		},
+		{
+			"id": "why",
+			"type": "long",
+			"label": "Anything else?",
+			"max": 1000
+		}
+	]
+}

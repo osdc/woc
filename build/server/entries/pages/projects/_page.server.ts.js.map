@@ -1,0 +1,1 @@
+{"version":3,"file":"_page.server.ts.js","names":[],"sources":["../../../../../src/routes/projects/+page.server.ts"],"sourcesContent":["import { projects } from '#lib/server/queries.ts';\nimport type { PageServerLoad } from './$types';\n\nexport const load: PageServerLoad = () => ({ projects: projects() });\n"],"mappings":";;AAGA,IAAa,cAA8B,EAAE,UAAU,SAAS,EAAE"}
