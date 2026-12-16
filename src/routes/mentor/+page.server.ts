@@ -9,7 +9,8 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => {
 	const user = requireMentor(event);
-	const ids = mentoredProjectIds(user.login, isAdmin(user));
+	const everything = isAdmin(user) && event.url.searchParams.has('all');
+	const ids = mentoredProjectIds(user.login, everything);
 	const inList = ids.join(',') || '0';
 	const logins = all<{ login: string }>(
 		`SELECT DISTINCT c.contributor AS login FROM claims c JOIN issues i ON i.id = c.issueId WHERE i.projectId IN (${inList}) ORDER BY 1`
@@ -34,6 +35,8 @@ export const load: PageServerLoad = (event) => {
 	);
 	return {
 		canComment: canComment(user.id),
+		admin: isAdmin(user),
+		everything,
 		inbox: inbox(ids),
 		approvedClaims,
 		prs: pulls(`state = 'open' AND projectId IN (${inList})`),

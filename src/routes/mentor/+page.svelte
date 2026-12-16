@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import type { InboxItem, InboxKind } from '#lib/types.ts';
 	import Avatar from '#lib/ui/Avatar.svelte';
@@ -33,6 +34,12 @@
 			{#each [['', 'All'], ...Object.entries(KIND)] as [k, l]}
 				<button aria-pressed={folder === k} onclick={() => (folder = k as InboxKind | '')}>{l}<span class="c">{inbox.filter((m) => !k || m.kind === k).length}</span></button>
 			{/each}
+			{#if data.admin}
+				<h4>Projects</h4>
+				{#each [[false, 'Mine'], [true, 'All projects']] as const as [all, l]}
+					<button aria-pressed={data.everything === all} onclick={() => goto(all ? '/mentor?all' : '/mentor')}>{l}</button>
+				{/each}
+			{/if}
 		</nav>
 		<div class="mailm">
 			<TreeView label="Messages" {rows} empty="Inbox zero. Nothing needs you right now." cols={['From', 'Subject', { label: 'Project', hide: true }, { label: 'Received', hide: true }]}>
