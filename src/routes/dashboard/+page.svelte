@@ -13,7 +13,7 @@
 	let { data, form } = $props();
 	const user = $derived(page.data.user);
 	const mentor = $derived(data.mentor?.login);
-	const active = $derived(data.claims.filter((c) => c.status === 'pending' || c.status === 'approved'));
+	const active = $derived(data.activeClaims);
 	const s = $derived(page.data.season);
 	const total = $derived(s ? Math.max(1, daysUntil(s.codingEnds) - daysUntil(s.codingStarts)) : 1);
 	const left = $derived(s ? daysUntil(s.codingEnds) : 0);
@@ -28,7 +28,7 @@
 <div class="wrap app">
 	<div class="hello">
 		<Avatar login={user.login} xl />
-		<div><h1>Hello, {user.name ?? user.login}</h1><p class="fg2">Contributor · {active.length} active {active.length === 1 ? 'claim' : 'claims'}</p></div>
+		<div><h1>Hello, {user.name ?? user.login}</h1><p class="fg2">Contributor · {active} active {active === 1 ? 'claim' : 'claims'}</p></div>
 		<div class="pts"><b>{data.points}</b><span class="fg2">points{data.rank ? ` · rank #${data.rank}` : ''}</span></div>
 	</div>
 
@@ -68,7 +68,7 @@
 
 	<div class="g2">
 		<div class="col">
-			<Frame title="Claimed issues" extra="{active.length} of 2 slots">
+			<Frame title="Claimed issues" extra="{active} of 2 slots">
 				<TreeView label="Claimed issues" rows={data.claims} empty="No claims yet. Pick an issue from a project." cols={['Issue', 'Project', 'Difficulty', 'Status', { label: 'Action', sr: true }]}>
 					{#snippet row(c)}
 						<tr>

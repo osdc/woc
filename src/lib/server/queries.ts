@@ -45,7 +45,12 @@ export const claims = (where: string, ...p: (string | number)[]) =>
 export const activeClaimCount = (login: string) =>
 	get<{ n: number }>(
 		`SELECT count(*) AS n FROM claims c JOIN issues i ON i.id = c.issueId
-		WHERE c.contributor = ? AND c.status IN ('pending', 'approved') AND i.state = 'open'`,
+		WHERE c.contributor = ? AND c.status IN ('pending', 'approved') AND i.state = 'open'
+			AND NOT EXISTS (
+				SELECT 1 FROM pull_requests pr
+				WHERE pr.projectId = i.projectId AND pr.linkedIssue = i.number
+					AND pr.author = c.contributor AND pr.points > 0
+			)`,
 		login
 	)!.n;
 
@@ -53,17 +58,32 @@ const PR_SQL = `SELECT id, projectId, number, title, url, author, state, reviewS
 export const pulls = (where: string, ...p: (string | number)[]) =>
 	all<PullRequest>(`${PR_SQL} WHERE ${where} ORDER BY updatedAt DESC`, ...p).map((r) => ({ ...r }));
 
-export const leaderboard = (limit = 100) =>
-	all<LeaderRow>(
+export const leaderboard = (limit = 100) => {
+	const points = rulesNow().points;
+	return all<LeaderRow>(
 		`SELECT u.login, coalesce(nullif(u.avatarUrl, ''), 'https://github.com/' || u.login || '.png') AS avatarUrl,
 		sum(s.merged) AS merged, sum(s.points) AS points
 		FROM (SELECT pr.author AS login, 1 AS merged, pr.points, pr.mergedAt AS at
 			FROM pull_requests pr JOIN projects p ON p.id = pr.projectId AND p.status = 'approved' WHERE pr.points > 0
+			UNION ALL SELECT c.contributor, 1,
+				CASE i.difficulty WHEN 'easy' THEN ? WHEN 'medium' THEN ? WHEN 'hard' THEN ? ELSE ? END, i.updatedAt
+			FROM claims c JOIN issues i ON i.id = c.issueId JOIN projects p ON p.id = i.projectId AND p.status = 'approved'
+			WHERE c.status = 'approved' AND i.state = 'closed'
+				AND NOT EXISTS (
+					SELECT 1 FROM pull_requests pr
+					WHERE pr.projectId = i.projectId AND pr.linkedIssue = i.number
+						AND pr.author = c.contributor AND pr.points > 0
+				)
 			UNION ALL SELECT login, 0, points, NULL FROM point_adjustments) s
 		JOIN users u ON u.login = s.login AND u.blocked = 0
 		GROUP BY u.id HAVING sum(s.points) > 0 ORDER BY points DESC, merged DESC, min(s.at) LIMIT ?`,
+		points.easy,
+		points.medium,
+		points.hard,
+		points.easy,
 		limit
 	).map((r) => ({ ...r }));
+};
 
 export function standing(login: string) {
 	const rows = leaderboard(100000);

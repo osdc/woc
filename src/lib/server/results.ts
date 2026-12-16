@@ -14,8 +14,22 @@ export function certificateOf(login: string) {
 	if (!u) return null;
 	const { points, rank } = standing(u.login);
 	const contributed = all<{ slug: string; n: number }>(
-		`SELECT p.owner || '/' || p.repo AS slug, count(*) AS n FROM pull_requests pr JOIN projects p ON p.id = pr.projectId AND p.status = 'approved'
-		WHERE pr.author = ? AND pr.points > 0 GROUP BY p.id ORDER BY n DESC`,
+		`SELECT p.owner || '/' || p.repo AS slug, count(*) AS n
+		FROM (
+			SELECT pr.projectId, pr.author AS login
+			FROM pull_requests pr WHERE pr.points > 0
+			UNION ALL
+			SELECT i.projectId, c.contributor
+			FROM claims c JOIN issues i ON i.id = c.issueId
+			WHERE c.status = 'approved' AND i.state = 'closed'
+				AND NOT EXISTS (
+					SELECT 1 FROM pull_requests pr
+					WHERE pr.projectId = i.projectId AND pr.linkedIssue = i.number
+						AND pr.author = c.contributor AND pr.points > 0
+				)
+		) completed
+		JOIN projects p ON p.id = completed.projectId AND p.status = 'approved'
+		WHERE completed.login = ? GROUP BY p.id ORDER BY n DESC`,
 		u.login
 	);
 	const mentored = all<{ slug: string }>(
@@ -32,6 +46,13 @@ export function sendResults(force = false): Result {
 	let sent = 0;
 	for (const u of all<{ id: number; login: string; name: string | null }>(
 		`SELECT id, login, name FROM users WHERE blocked = 0 AND (login IN (SELECT author FROM pull_requests WHERE points > 0)
+		OR login IN (SELECT c.contributor FROM claims c JOIN issues i ON i.id = c.issueId
+			WHERE c.status = 'approved' AND i.state = 'closed'
+				AND NOT EXISTS (
+					SELECT 1 FROM pull_requests pr
+					WHERE pr.projectId = i.projectId AND pr.linkedIssue = i.number
+						AND pr.author = c.contributor AND pr.points > 0
+				))
 		OR login IN (SELECT point_adjustments.login FROM point_adjustments) OR login IN (SELECT m.login FROM project_mentors m JOIN projects p ON p.id = m.projectId AND p.status = 'approved'))`
 	)) {
 		const c = certificateOf(u.login);

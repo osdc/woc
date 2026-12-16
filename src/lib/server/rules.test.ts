@@ -79,7 +79,8 @@ test('claim flow enforces two active claims and mentor ownership', async () => {
 	const { run, get } = await import('./db.ts');
 	const { userByLogin } = await import('./auth.ts');
 	const { claimIssue, approveClaim, declineClaim, releaseClaim } = await import('./claims.ts');
-	run("INSERT INTO users (githubId, login, avatarUrl, mentorStatus) VALUES (1, 'c', '', 'none'), (2, 'm', '', 'approved'), (3, 'x', '', 'approved')");
+	const { activeClaimCount } = await import('./queries.ts');
+	run("INSERT INTO users (githubId, login, avatarUrl, mentorStatus) VALUES (1, 'c', '', 'none'), (2, 'm', '', 'approved'), (3, 'x', '', 'approved'), (4, 'scorer', '', 'none')");
 	run("INSERT INTO projects (owner, repo, status) VALUES ('o', 'r', 'approved')");
 	run("INSERT INTO project_mentors (projectId, login) VALUES (1, 'm')");
 	for (let n = 1; n <= 4; n++)
@@ -101,6 +102,17 @@ test('claim flow enforces two active claims and mentor ownership', async () => {
 	assert.equal(releaseClaim(c, 1).ok, true);
 	assert.equal(get<{ claimedBy: string | null }>('SELECT claimedBy FROM issues WHERE id = 1')!.claimedBy, null);
 	assert.equal(claimIssue(c, 4).ok, true);
+
+	run("INSERT INTO form_submissions (userId, form, answers) VALUES (4, 'contributor', '{}')");
+	for (let n = 5; n <= 7; n++)
+		run("INSERT INTO issues (id, projectId, number, title, url, state, author, createdAt, updatedAt) VALUES (?, 1, ?, 't', 'u', 'open', 'm', '', '')", n, n);
+	run("INSERT INTO claims (issueId, contributor, status) VALUES (5, 'scorer', 'approved'), (6, 'scorer', 'approved')");
+	const scorer = userByLogin('scorer')!;
+	assert.equal(activeClaimCount(scorer.login), 2);
+	assert.equal(claimIssue(scorer, 7).ok, false);
+	run("INSERT INTO pull_requests (projectId, number, title, url, author, state, linkedIssue, points, mergedAt, createdAt, updatedAt) VALUES (1, 505, 'p', 'u', 'scorer', 'merged', 5, 25, '2027-01-05', '2027-01-04', '2027-01-05')");
+	assert.equal(activeClaimCount(scorer.login), 1);
+	assert.equal(claimIssue(scorer, 7).ok, true);
 });
 
 test('only the claimant scores, once per issue', () => {
