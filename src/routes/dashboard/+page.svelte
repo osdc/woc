@@ -75,8 +75,8 @@
 							<td><a href={c.issue.url}>#{c.issue.number} {c.issue.title}</a></td>
 							<td class="mono"><a href="/projects/{c.project}">{c.project.split('/')[1]}</a></td>
 							<td>{#if c.issue.difficulty}<Badge difficulty={c.issue.difficulty} points />{/if}</td>
-							<td><Badge tone={CLAIM[c.status][0]}>{CLAIM[c.status][1]}</Badge>{#if c.status === 'approved' && !c.ghAssigned} <a href={c.issue.url}>Comment on the issue to be assigned</a>{/if}</td>
-							<td class="num">{#if c.status === 'pending' || c.status === 'approved'}<form method="POST" action="?/release" use:enhance><input type="hidden" name="claimId" value={c.id} /><Button size="sm" aria-label="Release issue #{c.issue.number}">Release</Button></form>{/if}</td>
+							<td><Badge tone={c.completed ? 'ok' : CLAIM[c.status][0]}>{c.completed ? 'Completed' : CLAIM[c.status][1]}</Badge>{#if !c.completed && c.status === 'approved' && !c.ghAssigned} <a href={c.issue.url}>Comment on the issue to be assigned</a>{/if}</td>
+							<td class="num">{#if !c.completed && (c.status === 'pending' || c.status === 'approved')}<form method="POST" action="?/release" use:enhance><input type="hidden" name="claimId" value={c.id} /><Button size="sm" aria-label="Release issue #{c.issue.number}">Release</Button></form>{/if}</td>
 						</tr>
 					{/snippet}
 				</TreeView>

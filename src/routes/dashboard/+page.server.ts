@@ -11,6 +11,20 @@ export const load: PageServerLoad = (event) => {
 	const user = requireUser(event);
 	const mine = claims('c.contributor = ?', user.login).map((c) => ({
 		...c,
+		completed:
+			c.status === 'approved' &&
+			!!get(
+				`SELECT 1 FROM issues i
+				WHERE i.id = ? AND (
+					i.state = 'closed' OR EXISTS (
+						SELECT 1 FROM pull_requests pr
+						WHERE pr.projectId = i.projectId AND pr.linkedIssue = i.number
+							AND pr.author = ? COLLATE NOCASE AND pr.points > 0
+					)
+				)`,
+				c.issueId,
+				user.login
+			),
 		issue: issueById(c.issueId)!,
 		project: get<{ slug: string }>(
 			"SELECT p.owner || '/' || p.repo AS slug FROM projects p JOIN issues i ON i.projectId = p.id WHERE i.id = ?",
